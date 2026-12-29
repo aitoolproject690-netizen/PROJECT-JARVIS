@@ -20,6 +20,11 @@ class DeviceCommandTests(unittest.TestCase):
         self.assertEqual(result["action"], "play_youtube")
         self.assertEqual(result["arguments"]["query"], "arijit singh ke gaane")
 
+    def test_search_youtube_with_hinglish_karo(self):
+        result = detect_device_command("YouTube par CarryMinati search karo")
+        self.assertEqual(result["action"], "play_youtube")
+        self.assertEqual(result["arguments"]["query"], "carryminati")
+
     def test_do_not_open_app_when_mentioned_in_chat(self):
         self.assertIsNone(detect_device_command("Mujhe YouTube pasand hai"))
 
