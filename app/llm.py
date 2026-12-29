@@ -153,6 +153,13 @@ def _shop_feeling_response(message: str) -> str:
     )
 
 
+def _general_feeling_response(message: str) -> str:
+    """Acknowledge personal distress without guessing its cause or linking it to work."""
+    if re.search(r"[\u0900-\u097f]", message):
+        return "क्या हुआ भाई? किस बात से परेशान हो? आराम से बताओ, मैं सुन रहा हूँ।"
+    return "Kya hua bhai? Kis baat se pareshan ho? Aaram se batao, main sun raha hoon."
+
+
 def _shop_advice_response(message: str) -> str:
     """Give conservative, practical advice without inventing stock, prices, or sales."""
     if re.search(r"[\u0900-\u097f]", message):
@@ -293,6 +300,11 @@ def chat(message: str) -> str:
 
     if plan["tool"] == "shop_feeling":
         answer = _shop_feeling_response(message)
+        _remember(message, answer)
+        return answer
+
+    if plan["tool"] == "general_feeling":
+        answer = _general_feeling_response(message)
         _remember(message, answer)
         return answer
 
