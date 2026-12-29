@@ -113,6 +113,27 @@ class ConversationContextTests(unittest.TestCase):
         self.assertIn("main sun raha hoon", answer)
         self.assertNotIn("प्रभावित", answer)
 
+    def test_general_emotional_distress_gets_cause_neutral_support_without_model(self):
+        phrases = (
+            "Mera man thoda pareshan hai",
+            "Mujhe bahut tension ho rahi hai",
+            "I feel sad today",
+        )
+        with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
+            for phrase in phrases:
+                with self.subTest(phrase=phrase):
+                    answer = llm.chat(phrase)
+                    self.assertIn("Kya hua bhai?", answer)
+                    self.assertIn("Kis baat se pareshan ho?", answer)
+                    self.assertNotIn("dukaan", answer.casefold())
+
+    def test_devanagari_general_emotional_distress_gets_hindi_support(self):
+        with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
+            answer = llm.chat("मेरा मन थोड़ा परेशान है")
+        self.assertIn("क्या हुआ भाई?", answer)
+        self.assertIn("किस बात से परेशान हो?", answer)
+        self.assertNotIn("दुकान", answer)
+
     def test_devanagari_bad_shop_day_gets_devanagari_reply(self):
         with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
             answer = llm.chat("आज दुकान में अच्छा नहीं लगा")
