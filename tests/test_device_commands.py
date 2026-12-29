@@ -66,6 +66,9 @@ class DeviceCommandTests(unittest.TestCase):
             self.assertEqual(result["intent"], "chat")
             self.assertIn("Banking", result["message"])
 
+    def test_non_financial_file_transfer_is_not_blocked(self):
+        self.assertIsNone(detect_device_command("photos transfer karo"))
+
     def test_cellular_call_recording_summary_is_not_promised(self):
         result = detect_device_command(
             "call kar aur baad mein batana kya bola"

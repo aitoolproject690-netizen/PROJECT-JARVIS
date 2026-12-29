@@ -12,7 +12,7 @@ _PLAY_WORDS = (
 _BANKING_TERMS = re.compile(
     r"\b(?:bank|banking|upi|gpay|google pay|phonepe|paytm|bhim|net banking|"
     r"account balance|bank balance|account statement|debit card|credit card|"
-    r"ifsc|imps|neft|rtgs|transfer|payment|paise bhej|paisa bhej)\b",
+    r"ifsc|imps|neft|rtgs|money transfer|bank transfer|fund transfer|transfer money|transfer funds|payment|paise bhej|paisa bhej)\b",
     re.I,
 )
 _ACTION_CUES = re.compile(
