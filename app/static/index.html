@@ -13,9 +13,10 @@
 <section class="panel hero"><p class="eyebrow">VOICE CONSOLE</p><h2>Haan bhai, bolo.</h2><p class="muted">Hindi / Hinglish command bolo ya type karo. Financial changes pehle preview honge.</p>
 <div class="controls"><button id="mic" class="primary">🎙️ Speak</button><input id="command" placeholder="Jaise: Narayan ka hisaab dikhao"><button id="send">Send</button></div>
 <div id="reply" class="reply" aria-live="polite">JARVIS ready hone ke liye backend connect karo.</div>
+<div class="controls"><button id="clearConversation">Clear recent chat context</button></div>
 <div id="preview" class="preview hidden"></div></section>
 <section class="panel"><h2>Shop ledger</h2><div class="controls"><input id="customer" placeholder="Customer name"><button id="showLedger">Show account</button></div><div id="ledger" class="reply muted">No customer selected.</div></section>
-<section class="panel"><h2>Memory</h2><p class="muted">Yahan save ki hui baatein local database mein rahengi aur connected local AI ko context mil sakta hai.</p><div class="controls"><input id="memoryCategory" placeholder="Category (e.g. preference)"><input id="memoryContent" placeholder="Yaad rakhne wali baat"><button id="saveMemory">Save</button></div><div id="memoryList" class="reply muted">No saved notes.</div></section>
+<section class="panel"><h2>Memory</h2><p class="muted">Yahan save ki hui notes local database mein rahengi. Privacy ke liye ye notes AI ko apne-aap nahi bheje jaate.</p><div class="controls"><input id="memoryCategory" placeholder="Category (e.g. preference)"><input id="memoryContent" placeholder="Yaad rakhne wali baat"><button id="saveMemory">Save</button></div><div id="memoryList" class="reply muted">No saved notes.</div></section>
 <section class="grid">
 <div class="panel"><h3>WhatsApp</h3><p class="muted">Draft a message; you review and send it in WhatsApp.</p><textarea id="waText" placeholder="Message likho..."></textarea><button id="waShare">Open WhatsApp share</button></div>
 <div class="panel"><h3>Call</h3><p class="muted">Opens the phone dialer. This browser app cannot speak inside a normal carrier call.</p><input id="phone" placeholder="Phone number"><button id="dial">Open dialer</button></div>
