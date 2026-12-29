@@ -19,7 +19,7 @@ class PlannerTests(unittest.TestCase):
 
     def test_personal_questions_are_not_sent_to_encyclopedia(self):
         self.assertEqual(make_plan("Mera pasandida rang kya hai?")["tool"], "local_model")
-        self.assertEqual(make_plan("मेरी दुकान में ग्राहक कम हैं, क्या करूँ?")["tool"], "local_model")
+        self.assertEqual(make_plan("मेरी दुकान में ग्राहक कम हैं, क्या करूँ?")["tool"], "shop_advice")
 
     def test_current_facts_are_not_guessed_without_live_search(self):
         plan = make_plan("Who is the current president of India?")
@@ -29,8 +29,19 @@ class PlannerTests(unittest.TestCase):
     def test_scientific_electric_current_is_not_mistaken_for_live_data(self):
         self.assertEqual(make_plan("What is electric current?")["tool"], "knowledge")
 
-    def test_personal_shop_message_stays_local_chat(self):
-        self.assertEqual(make_plan("Aaj dukan mein grahak kam hain")["tool"], "local_model")
+    def test_personal_shop_message_routes_to_grounded_advice(self):
+        self.assertEqual(make_plan("Aaj dukan mein grahak kam hain")["tool"], "shop_advice")
+
+    def test_low_customer_shop_phrasing_routes_to_grounded_advice(self):
+        phrases = (
+            "Aaj dukaan mein grahak kam aaye, kya karun?",
+            "Dukaan mein grahak kam ke liye kya kaam karun?",
+            "Tumne apni dukaan mein grahak kaam aaye, kya karna chahiye?",
+            "आज दुकान में ग्राहक कम आए, क्या करूँ?",
+        )
+        for phrase in phrases:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(make_plan(phrase)["tool"], "shop_advice")
 
     def test_hinglish_multiplication_phrases(self):
         for phrase in ("15 ka 4 guna kitna hota hai?", "15 guna 4", "15 times 4"):
