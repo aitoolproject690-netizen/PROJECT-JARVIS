@@ -66,7 +66,15 @@ def make_plan(message: str) -> dict:
         }
 
     lowered = " ".join(str(message or "").casefold().split())
-    if any(lowered.startswith(prefix) for prefix in _KNOWLEDGE_PREFIXES):
+    hindi_question = any(
+        marker in lowered
+        for marker in ("क्या है", "क्या होता", "कौन है", "कौन था", "कहाँ है", "कहां है", "क्यों", "कैसे काम", "कैसे होता")
+    )
+    hinglish_question = any(
+        marker in lowered
+        for marker in (" kya hai", " kya hota", " kaun hai", " kaun tha", " kahan hai", " kyun", " kaise hota")
+    )
+    if any(lowered.startswith(prefix) for prefix in _KNOWLEDGE_PREFIXES) or hindi_question or hinglish_question:
         return {
             "intent": "general_knowledge",
             "tool": "knowledge",
