@@ -1,0 +1,52 @@
+const $=id=>document.getElementById(id);
+let pendingPreview=null;
+async function api(path, options={}) {
+  const token=localStorage.getItem("jarvis_token")||"";
+  const headers={"Content-Type":"application/json",...(token?{"X-JARVIS-Token":token}:{}),...(options.headers||{})};
+  const res=await fetch(path,{...options,headers});
+  const data=await res.json().catch(()=>({detail:res.statusText}));
+  if(!res.ok) throw new Error(data.detail||"Request failed");
+  return data;
+}
+function say(text){$("reply").textContent=text; if("speechSynthesis" in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}
+async function health(){try{await api("/health");$("status").textContent="Online";$("status").style.color="#65dfaa"}catch{$("status").textContent="Offline"}}
+async function sendCommand(){
+  const text=$("command").value.trim(); if(!text)return;
+  $("preview").classList.add("hidden");pendingPreview=null;
+  try{
+    const r=await api("/assistant/command",{method:"POST",body:JSON.stringify({text})});
+    if(r.intent==="show_ledger"){ $("customer").value=r.customer_name; await showLedger(); return; }
+    if(r.intent==="ledger_preview"){
+      pendingPreview=r;
+      $("preview").classList.remove("hidden");
+      $("preview").innerHTML=`<strong>Confirm this entry?</strong><p>${escapeHtml(r.customer_name)} · ₹${escapeHtml(r.amount_rupees)} · ${r.entry_type==="credit"?"Udhar":"Payment"}</p><button id="confirmEntry" class="primary">Confirm and save</button> <button id="cancelEntry">Cancel</button>`;
+      $("confirmEntry").onclick=confirmEntry;$("cancelEntry").onclick=()=>{$("preview").classList.add("hidden");pendingPreview=null;};
+      say("Preview taiyaar hai. Confirm kiye bina kuch nahi likha.");
+    } else say(r.message||"Command received.");
+  }catch(e){say("Backend connection error: "+e.message);}
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function confirmEntry(){
+  if(!pendingPreview)return;
+  try{
+    const r=await api("/assistant/confirm-ledger",{method:"POST",body:JSON.stringify({customer_name:pendingPreview.customer_name,amount_rupees:pendingPreview.amount_rupees,entry_type:pendingPreview.entry_type,note:"Voice/text command confirmed"})});
+    pendingPreview=null;$("preview").classList.add("hidden");say("Khata update ho gaya. Naya baki ₹"+r.balance_rupees);$("customer").value=r.customer.name;await showLedger();
+  }catch(e){say("Save nahi hua: "+e.message);}
+}
+async function showLedger(){
+  const name=$("customer").value.trim();if(!name)return;
+  try{const r=await api("/ledger/"+encodeURIComponent(name));$("ledger").innerHTML=`<b>${escapeHtml(r.customer.name)}</b><p> कुल बाकी: <b>₹${r.balance_rupees.toFixed(2)}</b></p>`+r.entries.map(e=>`<div>${escapeHtml(e.created_at)} · ${e.entry_type==="credit"?"उधार":"जमा"} ₹${(e.amount_paise/100).toFixed(2)} ${escapeHtml(e.note)}</div>`).join("");}
+  catch(e){$("ledger").textContent=e.message;}
+}
+$("send").onclick=sendCommand;$("showLedger").onclick=showLedger;
+$("waShare").onclick=()=>{const t=encodeURIComponent($("waText").value);window.open("https://wa.me/?text="+t,"_blank");};
+$("dial").onclick=()=>{const p=$("phone").value.replace(/[^+\d]/g,"");if(p)location.href="tel:"+p;};
+$("camera").onchange=e=>{const f=e.target.files?.[0];if(!f)return;$("photo").src=URL.createObjectURL(f);$("photo").classList.remove("hidden");};
+$("mic").onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){say("Is browser mein voice recognition supported nahi. Type karke bhejo.");return;}
+ const rec=new SR();rec.lang="hi-IN";rec.interimResults=false;
+ rec.onresult=e=>{$("command").value=e.results[0][0].transcript;sendCommand();};
+ rec.onerror=()=>say("Microphone ya speech recognition permission check karo.");rec.start();
+};
+health();setInterval(health,20000);
