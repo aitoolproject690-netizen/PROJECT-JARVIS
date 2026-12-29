@@ -11,8 +11,10 @@
 <main>
 <section class="panel"><details><summary>Connection settings</summary><p class="muted">If you configured a JARVIS API token, paste it here. It stays in this browser's local storage.</p><div class="controls"><input id="token" type="password" autocomplete="off" placeholder="API token (optional)"><button id="saveToken">Save token</button></div></details></section>
 <section class="panel hero"><p class="eyebrow">VOICE CONSOLE</p><h2>Haan bhai, bolo.</h2><p class="muted">Hindi / Hinglish command bolo ya type karo. Financial changes pehle preview honge.</p>
-<div class="controls"><button id="mic" class="primary">🎙️ Speak</button><input id="command" placeholder="Jaise: Narayan ka hisaab dikhao"><button id="send">Send</button></div>
-<div id="reply" class="reply" aria-live="polite">JARVIS ready hone ke liye backend connect karo.</div>
+<div class="controls"><button id="mic" class="primary">🎙️ Speak</button><input id="command" placeholder="Jaise: Narayan ka hisaab dikhao" autocomplete="off"><button id="send">Send</button></div>
+<div id="chatLog" class="chat-log" role="log" aria-live="polite" aria-relevant="additions text">
+  <div class="message assistant"><span class="message-label">JARVIS</span><p>JARVIS ready hone ke liye backend connect karo.</p></div>
+</div>
 <div class="controls"><button id="clearConversation">Clear recent chat context</button></div>
 <div id="preview" class="preview hidden"></div></section>
 <section class="panel"><h2>Shop ledger</h2><div class="controls"><input id="customer" placeholder="Customer name"><button id="showLedger">Show account</button></div><div id="ledger" class="reply muted">No customer selected.</div></section>
