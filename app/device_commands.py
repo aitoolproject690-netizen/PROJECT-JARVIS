@@ -14,7 +14,7 @@ def detect_device_command(message: str):
 
     # Search YouTube when the user explicitly asks to play/search a query there.
     youtube_query = re.search(
-        rf"(?:youtube|यूट्यूब)\s+(?:par|pe|में|me)?\s*(.+?)\s+{_PLAY_WORDS}(?:\s+(?:on youtube|youtube par|youtube pe))?$",
+        rf"(?:youtube|यूट्यूब)\s+(?:par|pe|में|me)?\s*(.+?)\s+{_PLAY_WORDS}(?:\s+(?:karo|kar do|do))?(?:\s+(?:on youtube|youtube par|youtube pe))?$",
         text,
     )
     if youtube_query:
