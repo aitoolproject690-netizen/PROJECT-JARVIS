@@ -107,11 +107,13 @@ class ConversationContextTests(unittest.TestCase):
 
     def test_bad_shop_day_gets_empathetic_reply_without_model(self):
         with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
-            answer = llm.chat("Aaj dukan main acha nahi laga")
-        self.assertIn("Kya hua bhai?", answer)
-        self.assertIn("grahak kam aaye", answer)
-        self.assertIn("main sun raha hoon", answer)
-        self.assertNotIn("प्रभावित", answer)
+            for phrase in ("Aaj dukan main acha nahi laga", "Shop pe mood kharab hai"):
+                with self.subTest(phrase=phrase):
+                    answer = llm.chat(phrase)
+                    self.assertIn("Kya hua bhai?", answer)
+                    self.assertIn("grahak kam aaye", answer)
+                    self.assertIn("main sun raha hoon", answer)
+                    self.assertNotIn("प्रभावित", answer)
 
     def test_general_emotional_distress_gets_language_matched_support_without_model(self):
         cases = (
@@ -121,6 +123,7 @@ class ConversationContextTests(unittest.TestCase):
             ("I'm feeling anxious today", "I'm sorry you're feeling this way."),
             ("I am worried about everything", "I'm sorry you're feeling this way."),
             ("I've been feeling lonely", "I'm sorry you're feeling this way."),
+            ("I don't feel okay", "I'm sorry you're feeling this way."),
         )
         with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
             for phrase, expected in cases:
