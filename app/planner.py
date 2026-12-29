@@ -68,8 +68,14 @@ def make_plan(message: str) -> dict:
     lowered = " ".join(str(message or "").casefold().split())
     # Do not pretend a static local model can verify changing facts.
     live_markers = (
-        "latest", "current", "today's", "today’s", "breaking news",
-        "news today", "live score", "right now", "as of today",
+        "latest", "today's", "today’s", "breaking news",
+        "news today", "weather today", "price today", "rate today",
+        "score today", "live score", "live news", "live price",
+        "live rate", "live updates", "right now", "as of today",
+        "current president", "current prime minister", "current pm",
+        "current cm", "current chief minister", "current weather",
+        "current price", "current rate", "current news", "current status",
+        "current time", "current exchange rate", "current stock price",
         "aaj ka", "aaj ki", "aaj ke", "aaj kya", "abhi ka", "abhi ki",
         "is waqt", "ताज़ा", "ताजा", "वर्तमान", "आज का", "आज की",
         "आज के", "आज क्या", "अभी का", "अभी की", "इस वक्त", "लाइव",
