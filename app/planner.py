@@ -98,6 +98,19 @@ def _is_personal_question(text: str) -> bool:
     return any(marker in text for marker in _PERSONAL_MARKERS)
 
 
+def _is_shop_customer_low(text: str) -> bool:
+    """Recognize common low-customer/low-sales questions without relying on the LLM."""
+    customer_markers = ("grahak", "grahakon", "customer", "customers", "ग्राहक", "ग्राहकों")
+    if not any(marker in text for marker in customer_markers):
+        return False
+    low_markers = ("kam", "कम", "low", "slow", "ghat", "घट", "down")
+    if any(marker in text for marker in low_markers):
+        return True
+    # Speech recognition sometimes writes "kaam" for "kam" in a shop sentence.
+    shop_markers = ("dukaan", "dukan", "shop", "store", "दुकान")
+    return "kaam" in text and any(marker in text for marker in shop_markers)
+
+
 def _is_general_knowledge_question(text: str) -> bool:
     if _is_personal_question(text):
         return False
@@ -133,6 +146,13 @@ def make_plan(message: str) -> dict:
         return {
             "intent": "calculation_needs_clarification",
             "tool": "calculation_unrecognized",
+            "requires_confirmation": False,
+        }
+
+    if _is_shop_customer_low(normalized_digits):
+        return {
+            "intent": "shop_customer_flow",
+            "tool": "shop_advice",
             "requires_confirmation": False,
         }
 
