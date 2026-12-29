@@ -2,16 +2,21 @@ package com.jarvis.personalassistant
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -30,6 +35,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val microphoneRequest = 4101
     private val fileRequest = 4102
     private var waitingForSpeechPermission = false
+    private val contactsRequest = 4103
+    private var pendingContactAction: PendingContactAction? = null
+
+    private data class PendingContactAction(val type: String, val target: String, val message: String, val callback: String)
+    private data class ContactOption(val name: String, val number: String)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -156,6 +166,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 runOnUiThread {
                     Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+                    notifySpeechError(message)
                 }
             }
             override fun onResults(results: Bundle?) {
@@ -199,7 +210,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == microphoneRequest && waitingForSpeechPermission) {
             waitingForSpeechPermission = false
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) beginListening()
-            else Toast.makeText(this, "Microphone permission is needed for voice input.", Toast.LENGTH_LONG).show()
+            else {
+                val message = "Microphone permission is needed for voice input."
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                notifySpeechError(message)
+            }
+            return
+        }
+        if (requestCode == contactsRequest) {
+            val pending = pendingContactAction
+            pendingContactAction = null
+            if (pending == null) return
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                performContactAction(pending)
+            } else {
+                notifyAction(pending.callback, false, "Contacts permission nahi mili. Contact ka number bolkar dobara koshish karo.")
+            }
         }
     }
 
@@ -207,13 +233,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("hi", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
             if (result < TextToSpeech.LANG_AVAILABLE) tts?.language = Locale.getDefault()
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) { }
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread {
+                        if (::webView.isInitialized) webView.evaluateJavascript("window.onJarvisSpeechFinished && window.onJarvisSpeechFinished();", null)
+                    }
+                }
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread {
+                        if (::webView.isInitialized) webView.evaluateJavascript("window.onJarvisSpeechFinished && window.onJarvisSpeechFinished();", null)
+                    }
+                }
+            })
         }
     }
 
     private inner class JarvisBridge {
         @JavascriptInterface fun startListening() { runOnUiThread { startVoiceRecognition() } }
         @JavascriptInterface fun speak(text: String) {
-            runOnUiThread { tts?.speak(text.take(2500), TextToSpeech.QUEUE_FLUSH, null, "jarvis-utterance") }
+            runOnUiThread {
+                val value = text.take(2500)
+                val romanHindi = Regex("(?i)\\b(haan|bhai|mujhe|mera|meri|hai|nahi|batao|kar raha|kar do)\\b").containsMatchIn(value)
+                val hindiScript = value.any { it in '\u0900'..'\u097F' }
+                val locale = if (hindiScript || romanHindi) Locale("hi", "IN") else Locale("en", "IN")
+                val languageResult = tts?.setLanguage(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                if (languageResult < TextToSpeech.LANG_AVAILABLE) tts?.setLanguage(Locale.getDefault())
+                tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "jarvis-" + System.nanoTime())
+            }
         }
         @JavascriptInterface fun dial(number: String) {
             runOnUiThread {
@@ -238,6 +285,207 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     startActivity(Intent.createChooser(chooser, "Share with"))
                 }
             }
+        }
+        @JavascriptInterface fun stopListening() {
+            runOnUiThread {
+                speechRecognizer?.cancel()
+                speechRecognizer?.destroy()
+                speechRecognizer = null
+            }
+        }
+        @JavascriptInterface fun executeAction(action: String, argsJson: String, callbackName: String) {
+            if (!callbackName.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*"))) return
+            runOnUiThread { executeDeviceAction(action, argsJson, callbackName) }
+        }
+    }
+
+    private fun notifySpeechError(message: String) {
+        val safe = JSONObject.quote(message)
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("window.onJarvisSpeechError && window.onJarvisSpeechError(${safe});", null)
+        }
+    }
+
+    private fun notifyAction(callback: String, success: Boolean, message: String) {
+        val callbackExpression = JSONObject.quote(callback)
+        val safe = JSONObject.quote(message)
+        webView.evaluateJavascript("window[${callbackExpression}] && window[${callbackExpression}](${success}, ${safe});", null)
+    }
+
+    private fun executeDeviceAction(action: String, argsJson: String, callback: String) {
+        val args = try { JSONObject(argsJson) } catch (_: Exception) {
+            notifyAction(callback, false, "Action details samajh nahi aaye.")
+            return
+        }
+        when (action) {
+            "open_app" -> openApp(args.optString("app"), callback)
+            "play_youtube" -> {
+                val query = args.optString("query").trim()
+                if (query.isBlank()) notifyAction(callback, false, "YouTube par kya chalana hai?")
+                else try {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(query)}"))
+                    if (packageManager.getLaunchIntentForPackage("com.google.android.youtube") != null) {
+                        intent.setPackage("com.google.android.youtube")
+                    }
+                    startActivity(intent)
+                    notifyAction(callback, true, "YouTube search khol diya. Video chun lo.")
+                } catch (_: ActivityNotFoundException) {
+                    notifyAction(callback, false, "YouTube khol nahi paaya.")
+                }
+            }
+            "send_whatsapp_message" -> {
+                val contact = args.optString("contact_name").trim()
+                val message = args.optString("message").trim()
+                if (contact.isBlank() || message.isBlank()) notifyAction(callback, false, "Contact aur message dono chahiye.")
+                else requestContactAction(PendingContactAction("whatsapp", contact, message, callback))
+            }
+            "send_instagram_message" -> {
+                val username = args.optString("username").trim().removePrefix("@")
+                val message = args.optString("message").trim()
+                openInstagramMessage(username, message, callback)
+            }
+            "place_call" -> {
+                val target = args.optString("contact_name_or_number").trim()
+                if (target.isBlank()) notifyAction(callback, false, "Kise call karna hai?")
+                else if (target.any { it.isDigit() } && target.all { it.isDigit() || it == '+' || it == ' ' || it == '-' }) {
+                    openDialer(target, callback)
+                } else requestContactAction(PendingContactAction("call", target, "", callback))
+            }
+            else -> notifyAction(callback, false, "Ye action allowed nahi hai.")
+        }
+    }
+
+    private fun openApp(app: String, callback: String) {
+        val packageName = when (app.lowercase()) {
+            "youtube" -> "com.google.android.youtube"
+            "whatsapp" -> "com.whatsapp"
+            "instagram" -> "com.instagram.android"
+            "phone" -> null
+            else -> {
+                notifyAction(callback, false, "Ye app allowed list mein nahi hai.")
+                return
+            }
+        }
+        try {
+            if (app.equals("phone", ignoreCase = true)) startActivity(Intent(Intent.ACTION_DIAL))
+            else {
+                val launch = packageManager.getLaunchIntentForPackage(packageName!!)
+                if (launch == null) {
+                    notifyAction(callback, false, "Ye app phone par installed nahi mil rahi.")
+                    return
+                }
+                startActivity(launch)
+            }
+            notifyAction(callback, true, "App khul gayi.")
+        } catch (_: ActivityNotFoundException) {
+            notifyAction(callback, false, "App khol nahi paaya.")
+        }
+    }
+
+    private fun openDialer(number: String, callback: String) {
+        val cleaned = number.filter { it.isDigit() || it == '+' }
+        if (cleaned.isBlank()) {
+            notifyAction(callback, false, "Phone number sahi nahi hai.")
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", cleaned, null)))
+            notifyAction(callback, true, "Dialer khul gaya. Number check karke call laga lena.")
+        } catch (_: ActivityNotFoundException) {
+            notifyAction(callback, false, "Phone dialer available nahi hai.")
+        }
+    }
+
+    private fun openWhatsApp(number: String, message: String, callback: String) {
+        val digits = number.filter { it.isDigit() }
+        val international = when {
+            digits.length == 10 -> "91" + digits
+            digits.length == 12 && digits.startsWith("91") -> digits
+            else -> ""
+        }
+        if (international.isBlank()) {
+            notifyAction(callback, false, "WhatsApp ke liye contact mein 10 digit Indian mobile number chahiye.")
+            return
+        }
+        val uri = Uri.parse("https://wa.me/${international}?text=${Uri.encode(message)}")
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, uri)
+            if (packageManager.getLaunchIntentForPackage("com.whatsapp") != null) intent.setPackage("com.whatsapp")
+            startActivity(intent)
+            notifyAction(callback, true, "WhatsApp chat khul gayi. Message check karke Send dabana; abhi bheja nahi hai.")
+        } catch (_: ActivityNotFoundException) {
+            notifyAction(callback, false, "WhatsApp installed nahi hai ya chat nahi khul paayi.")
+        }
+    }
+
+    private fun openInstagramMessage(username: String, message: String, callback: String) {
+        if (!username.matches(Regex("[A-Za-z0-9._]{1,30}")) || message.isBlank()) {
+            notifyAction(callback, false, "Instagram username aur message sahi se batao.")
+            return
+        }
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("JARVIS message", message.take(1200)))
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ig.me/m/${username}")))
+            notifyAction(callback, true, "Instagram chat khol di aur message copy kar diya. Chat mein paste karke Send dabana.")
+        } catch (_: ActivityNotFoundException) {
+            notifyAction(callback, false, "Instagram chat link nahi khul paaya.")
+        }
+    }
+
+    private fun requestContactAction(pending: PendingContactAction) {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            pendingContactAction = pending
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), contactsRequest)
+            return
+        }
+        performContactAction(pending)
+    }
+
+    private fun searchContacts(query: String): List<ContactOption> {
+        val results = mutableListOf<ContactOption>()
+        val filterUri = Uri.withAppendedPath(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
+            Uri.encode(query)
+        )
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER
+        )
+        contentResolver.query(
+            filterUri, projection, null, null,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+        )?.use { cursor ->
+            val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+            val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            while (cursor.moveToNext() && results.size < 8) {
+                val name = if (nameIndex >= 0) cursor.getString(nameIndex).orEmpty() else ""
+                val number = if (numberIndex >= 0) cursor.getString(numberIndex).orEmpty() else ""
+                if (number.isNotBlank()) results.add(ContactOption(name, number))
+            }
+        }
+        return results.distinctBy { it.number.filter { ch -> ch.isDigit() } }
+    }
+
+    private fun performContactAction(pending: PendingContactAction) {
+        val contacts = try { searchContacts(pending.target) } catch (_: SecurityException) { emptyList() }
+        if (contacts.isEmpty()) {
+            notifyAction(pending.callback, false, "Contact nahi mila. Saved naam ya mobile number dobara bolo.")
+            return
+        }
+        val choose: (Int) -> Unit = { index ->
+            val selected = contacts[index]
+            if (pending.type == "whatsapp") openWhatsApp(selected.number, pending.message, pending.callback)
+            else openDialer(selected.number, pending.callback)
+        }
+        if (contacts.size == 1) choose(0)
+        else {
+            val labels = contacts.map { "${it.name} · ${it.number}" }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("Kaunsa contact?")
+                .setItems(labels) { _, which -> choose(which) }
+                .setOnCancelListener { notifyAction(pending.callback, false, "Contact selection cancel kar di.") }
+                .show()
         }
     }
 

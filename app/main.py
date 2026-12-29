@@ -6,11 +6,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from app.config import APP_NAME, API_TOKEN, HOST, PORT
+from app.config import APP_NAME, API_TOKEN, HOST, PORT, GEMINI_API_KEY
 from app.database import init_db, connection
 from app.ledger import create_customer, add_entry, get_ledger, daily_summary
 from app.assistant import parse_command
 from app.llm import chat as llm_chat, clear_conversation
+from app.gemini import interpret_command, clear_history as clear_gemini_history
+from app.planner import make_plan
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -86,7 +88,7 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 return self._json(400, {"detail": "Invalid static path"})
             return self._serve_file(target)
         if path == "/health":
-            return self._json(200, {"ok": True, "service": APP_NAME, "version": "0.5.0"})
+            return self._json(200, {"ok": True, "service": APP_NAME, "version": "0.6.0", "gemini_configured": bool(GEMINI_API_KEY)})
         if not self._require_auth():
             return
         if path == "/customers":
@@ -117,6 +119,7 @@ class JarvisHandler(BaseHTTPRequestHandler):
             body = self._read_json()
             if path == "/assistant/conversation/clear":
                 clear_conversation()
+                clear_gemini_history()
                 return self._json(200, {"cleared": True, "storage": "memory_only"})
             if path == "/customers":
                 name = str(body.get("name", "")).strip()
@@ -144,7 +147,25 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 text = str(body.get("text", "")).strip()
                 if not text or len(text) > 500:
                     raise ValueError("Command must be between 1 and 500 characters")
-                return self._json(200, parse_command(text))
+                legacy = parse_command(text)
+                # Preserve deterministic shop-ledger safeguards. Other commands and
+                # conversation go through Gemini when a key is configured.
+                if legacy.get("intent") in {"show_ledger", "ledger_preview"}:
+                    return self._json(200, legacy)
+                if GEMINI_API_KEY:
+                    plan = make_plan(text)
+                    local_tools = {
+                        "calculator", "calculation_unrecognized", "shop_feeling",
+                        "general_feeling", "shop_advice", "live_search_unavailable",
+                        "knowledge",
+                    }
+                    if plan.get("tool") in local_tools:
+                        return self._json(200, {
+                            "intent": "chat", "source": "local",
+                            "message": llm_chat(text),
+                        })
+                    return self._json(200, interpret_command(text))
+                return self._json(200, legacy)
 
             if path == "/assistant/chat":
                 message = str(body.get("message", "")).strip()
