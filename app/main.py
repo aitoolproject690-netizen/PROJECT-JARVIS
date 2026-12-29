@@ -10,7 +10,7 @@ from app.config import APP_NAME, API_TOKEN, HOST, PORT
 from app.database import init_db, connection
 from app.ledger import create_customer, add_entry, get_ledger, daily_summary
 from app.assistant import parse_command
-from app.llm import chat as llm_chat
+from app.llm import chat as llm_chat, clear_conversation
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -115,6 +115,9 @@ class JarvisHandler(BaseHTTPRequestHandler):
             return
         try:
             body = self._read_json()
+            if path == "/assistant/conversation/clear":
+                clear_conversation()
+                return self._json(200, {"cleared": True, "storage": "memory_only"})
             if path == "/customers":
                 name = str(body.get("name", "")).strip()
                 if not name or len(name) > 100:
