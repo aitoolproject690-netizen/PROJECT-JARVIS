@@ -28,10 +28,17 @@ The backend listens only on \`127.0.0.1:8000\`; it is not exposed to your Wi-Fi 
 - Privacy-gated Wikipedia introductions for explicit general-knowledge questions; personal questions and shop messages are not sent to Wikipedia.
 - Persistent user-managed notes; ordinary user-managed notes are not automatically sent to the AI.
 - Optional connection to an OpenAI-compatible local model server.
-- WhatsApp share hand-off and phone dialer hand-off.
+- Voice-first phone controls through an optional Gemini function-calling brain.
+- WhatsApp draft hand-off, Instagram DM draft hand-off, YouTube search/open, and contact-based phone dialer hand-off.
 - Image picker preview.
 - Python standard-library backend and SQLite database; no pip packages required on Termux.
 - GitHub Actions tests and Android APK build.
+
+## Gemini voice-and-action brain
+
+Set `GEMINI_API_KEY` in the private Termux `.env` file to enable Gemini intent understanding and allow-listed Android actions. The key stays on the phone-side backend and is never put in the APK or browser storage. The model defaults to `gemini-3.6-flash`; `GEMINI_MODEL` can override it. Without a key, the existing local Qwen route remains available.
+
+Voice actions include opening YouTube/WhatsApp/Instagram, searching YouTube, preparing a WhatsApp message for review and send, opening an Instagram DM and copying a draft for manual paste/send, and opening the phone dialer after contact lookup. JARVIS does not silently send messages or place calls. Speaking to a caller inside an ordinary SIM call is not included in this release.
 
 ## Local model
 The Termux installer writes a local \`.env\` pointing to \`http://127.0.0.1:18080/v1\` with model name \`local-model\`. This works only if a compatible local model server is already running on that port. If it is not running, normal assistant chat will report that the model is unavailable; the ledger and local functions still work. The small phone model is not equivalent to human-level general intelligence. Deterministic tools handle selected tasks, but free-form reasoning remains limited by the chosen model.
@@ -39,8 +46,8 @@ The Termux installer writes a local \`.env\` pointing to \`http://127.0.0.1:1808
 ## Limitations
 - Hindi speech accuracy depends on Android's speech recognition service and installed language packs. Garbled arithmetic speech is clarified rather than guessed.
 - Camera image picker is available, but image understanding is not yet connected to a vision model.
-- WhatsApp opens a share screen; JARVIS does not silently read private chats or send messages unattended.
-- Calls open the phone dialer. AI speaking inside an ordinary cellular call requires a separate telephony integration and consent.
+- WhatsApp message drafts open in the selected chat and require the user to tap Send. Instagram opens the selected DM and copies the message for manual paste/send. JARVIS does not silently read private chats or send messages unattended.
+- Calls open the phone dialer and require the user to place the call. Having JARVIS speak to a caller over an ordinary cellular call is a separate default-dialer/telephony project.
 - Always-on hotword and direct control of arbitrary apps/smart-home devices need further native integrations.
 
 ## Security

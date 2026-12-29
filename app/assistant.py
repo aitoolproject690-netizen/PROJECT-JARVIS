@@ -33,6 +33,6 @@ def parse_command(text: str):
             "requires_confirmation": True,
             "message": "Ye sirf preview hai. Confirm kiye bina khate mein kuch nahi likha jayega."
         }
-    if any(k in low for k in ("namaste", "hello", "hi jarvis", "jarvis")):
+    if low.strip(" .,!?।") in {"namaste", "hello", "hi", "hey", "hi jarvis", "hello jarvis", "namaste jarvis", "jarvis"}:
         return {"intent": "chat", "message": "Haan bhai, bolo. Main sun raha hoon."}
     return {"intent": "unknown", "message": "Is command ko abhi pakka samajh nahi paaya. Koi badlav nahi kiya."}

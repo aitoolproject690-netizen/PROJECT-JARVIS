@@ -1,30 +1,70 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827"><meta name="description" content="Local-first personal assistant">
-<link rel="manifest" href="/static/manifest.webmanifest"><title>JARVIS</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d18">
+<meta name="description" content="JARVIS voice-first Android assistant">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<title>JARVIS</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header><div class="orb">J</div><div><h1>JARVIS</h1><p>Personal assistant · local-first foundation</p></div><span id="status" class="status">Offline</span></header>
+<header class="topbar">
+  <div class="brand-mark">J</div>
+  <div class="brand-copy"><h1>JARVIS</h1><p>Personal phone assistant</p></div>
+  <div class="connection"><span class="status-dot" id="statusDot"></span><span id="status">Connecting</span></div>
+</header>
 <main>
-<section class="panel"><details><summary>Connection settings</summary><p class="muted">If you configured a JARVIS API token, paste it here. It stays in this browser's local storage.</p><div class="controls"><input id="token" type="password" autocomplete="off" placeholder="API token (optional)"><button id="saveToken">Save token</button></div></details></section>
-<section class="panel hero"><p class="eyebrow">VOICE CONSOLE</p><h2>Haan bhai, bolo.</h2><p class="muted">Hindi / Hinglish command bolo ya type karo. Financial changes pehle preview honge.</p>
-<div class="controls"><button id="mic" class="primary">🎙️ Speak</button><input id="command" placeholder="Jaise: Narayan ka hisaab dikhao" autocomplete="off"><button id="send">Send</button></div>
-<div id="chatLog" class="chat-log" role="log" aria-live="polite" aria-relevant="additions text">
-  <div class="message assistant"><span class="message-label">JARVIS</span><p>JARVIS ready hone ke liye backend connect karo.</p></div>
-</div>
-<div class="controls"><button id="clearConversation">Clear recent chat context</button></div>
-<div id="preview" class="preview hidden"></div></section>
-<section class="panel"><h2>Shop ledger</h2><div class="controls"><input id="customer" placeholder="Customer name"><button id="showLedger">Show account</button></div><div id="ledger" class="reply muted">No customer selected.</div></section>
-<section class="panel"><h2>Memory</h2><p class="muted">Yahan save ki hui notes local database mein rahengi. Privacy ke liye ye notes AI ko apne-aap nahi bheje jaate.</p><div class="controls"><input id="memoryCategory" placeholder="Category (e.g. preference)"><input id="memoryContent" placeholder="Yaad rakhne wali baat"><button id="saveMemory">Save</button></div><div id="memoryList" class="reply muted">No saved notes.</div></section>
-<section class="grid">
-<div class="panel"><h3>WhatsApp</h3><p class="muted">Draft a message; you review and send it in WhatsApp.</p><textarea id="waText" placeholder="Message likho..."></textarea><button id="waShare">Open WhatsApp share</button></div>
-<div class="panel"><h3>Call</h3><p class="muted">Opens the phone dialer. This browser app cannot speak inside a normal carrier call.</p><input id="phone" placeholder="Phone number"><button id="dial">Open dialer</button></div>
-</section>
-<section class="panel"><h3>Camera</h3><p class="muted">Camera preview only; image AI is not connected yet.</p><input id="camera" type="file" accept="image/*" capture="environment"><img id="photo" class="photo hidden" alt="Camera preview"></section>
+  <section class="welcome">
+    <div class="eyebrow">VOICE CONTROL</div>
+    <h2>Haan bhai, bolo.</h2>
+    <p id="subtitle">Apne phone ko awaaz se control karo.</p>
+    <button id="mic" class="voice-button" aria-label="Start voice conversation">
+      <span class="voice-ring"></span><span class="mic-icon">◉</span>
+    </button>
+    <div id="voiceState" class="voice-state">Tap to talk</div>
+    <div class="quick-actions" aria-label="Quick actions">
+      <button data-app="youtube"><span class="action-icon youtube">▶</span><span>YouTube</span></button>
+      <button data-app="whatsapp"><span class="action-icon whatsapp">◉</span><span>WhatsApp</span></button>
+      <button data-app="instagram"><span class="action-icon instagram">◎</span><span>Instagram</span></button>
+      <button data-app="phone"><span class="action-icon phone">⌕</span><span>Call</span></button>
+    </div>
+    <p class="privacy-note">Messages open as drafts for your review. Calls open the dialer for you to place.</p>
+  </section>
+
+  <section class="conversation">
+    <div class="section-heading"><div><span class="eyebrow">LIVE SESSION</span><h3>Conversation</h3></div><button id="clearConversation" class="text-button">Clear</button></div>
+    <div id="chatLog" class="chat-log" role="log" aria-live="polite" aria-relevant="additions text">
+      <div class="message assistant"><span class="message-label">JARVIS</span><p>Namaste bhai! Mic dabao aur jo kaam karwana hai, bol do.</p></div>
+    </div>
+    <div class="composer">
+      <input id="command" type="text" placeholder="Bolo ya yahan likho..." autocomplete="off">
+      <button id="send" class="send-button" aria-label="Send message">➤</button>
+    </div>
+  </section>
+
+  <details class="settings">
+    <summary>Settings & existing shop tools</summary>
+    <div class="settings-body">
+      <label for="token">JARVIS API token (only if configured)</label>
+      <div class="inline-fields"><input id="token" type="password" autocomplete="off" placeholder="API token"><button id="saveToken">Save</button></div>
+      <div class="setting-row"><span>AI engine</span><strong id="aiMode">Checking…</strong></div>
+      <button id="clearMemory" class="text-button">Clear recent conversation context</button>
+      <details class="legacy-tools">
+        <summary>Shop ledger and saved notes</summary>
+        <div class="legacy-content">
+          <label for="customer">Customer account</label>
+          <div class="inline-fields"><input id="customer" placeholder="Customer name"><button id="showLedger">Show account</button></div>
+          <div id="ledger" class="legacy-output">No customer selected.</div>
+          <label for="memoryContent">Save a note for JARVIS</label>
+          <div class="inline-fields"><input id="memoryCategory" placeholder="Category"><input id="memoryContent" placeholder="Note"><button id="saveMemory">Save</button></div>
+          <div id="memoryList" class="legacy-output">No saved notes.</div>
+        </div>
+      </details>
+    </div>
+  </details>
 </main>
-<footer>JARVIS · prototype foundation · do not enter passwords, OTPs or bank credentials.</footer>
 <script src="/static/app.js"></script>
-</body></html>
+</body>
+</html>
