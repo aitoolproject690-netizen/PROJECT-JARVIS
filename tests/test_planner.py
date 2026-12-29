@@ -17,6 +17,11 @@ class PlannerTests(unittest.TestCase):
     def test_devanagari_knowledge_question_is_routed_to_retrieval(self):
         self.assertEqual(make_plan("प्रकाश संश्लेषण क्या है?")["tool"], "knowledge")
 
+    def test_current_facts_are_not_guessed_without_live_search(self):
+        plan = make_plan("Who is the current president of India?")
+        self.assertEqual(plan["tool"], "live_search_unavailable")
+        self.assertEqual(make_plan("Aaj ka weather batao")["tool"], "live_search_unavailable")
+
     def test_personal_shop_message_stays_local_chat(self):
         self.assertEqual(make_plan("Aaj dukan mein grahak kam hain")["tool"], "local_model")
 
