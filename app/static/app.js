@@ -41,8 +41,16 @@ async function showLedger(){
   try{const r=await api("/ledger/"+encodeURIComponent(name));$("ledger").innerHTML=`<b>${escapeHtml(r.customer.name)}</b><p>Total udhar: ₹${r.total_credit_rupees.toFixed(2)} · Jama: ₹${r.total_paid_rupees.toFixed(2)} · Baaki: <b>₹${r.balance_rupees.toFixed(2)}</b></p>`+r.entries.map(e=>`<div>${escapeHtml(e.created_at)} · ${e.entry_type==="credit"?"उधार":"जमा"} ₹${(e.amount_paise/100).toFixed(2)} ${escapeHtml(e.note)}</div>`).join("");}
   catch(e){$("ledger").textContent=e.message;}
 }
+async function loadMemory(){
+ try{
+  const rows=await api("/memory");
+  $("memoryList").innerHTML=rows.length?rows.map(m=>`<div><b>${escapeHtml(m.category)}</b>: ${escapeHtml(m.content)} <button data-memory-id="${m.id}">Delete</button></div>`).join(""):"No saved notes.";
+  $("memoryList").querySelectorAll("button[data-memory-id]").forEach(b=>b.onclick=async()=>{await api("/memory/"+b.dataset.memoryId,{method:"DELETE"});await loadMemory();});
+ }catch(e){$("memoryList").textContent=e.message;}
+}
 $("send").onclick=sendCommand;$("showLedger").onclick=showLedger;
-$("saveToken").onclick=()=>{localStorage.setItem("jarvis_token",$("token").value);$("token").value="";say("Token is browser mein save kar diya.");};
+$("saveToken").onclick=()=>{localStorage.setItem("jarvis_token",$("token").value);$("token").value="";say("Token is browser mein save kar diya.");health();};
+$("saveMemory").onclick=async()=>{const content=$("memoryContent").value.trim();if(!content)return;try{await api("/memory",{method:"POST",body:JSON.stringify({category:$("memoryCategory").value.trim()||"note",content})});$("memoryContent").value="";await loadMemory();say("Memory save ho gayi.");}catch(e){say("Memory save nahi hui: "+e.message);}};
 $("waShare").onclick=()=>{const t=encodeURIComponent($("waText").value);window.open("https://wa.me/?text="+t,"_blank");};
 $("dial").onclick=()=>{const p=$("phone").value.replace(/[^+\d]/g,"");if(p)location.href="tel:"+p;};
 $("camera").onchange=e=>{const f=e.target.files?.[0];if(!f)return;$("photo").src=URL.createObjectURL(f);$("photo").classList.remove("hidden");};
@@ -54,4 +62,4 @@ $("mic").onclick=()=>{
  rec.onerror=()=>say("Microphone ya speech recognition permission check karo.");rec.start();
 };
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}
-health();setInterval(health,20000);
+health();loadMemory();setInterval(health,20000);

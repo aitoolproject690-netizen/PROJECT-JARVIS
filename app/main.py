@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Header, Depends
+from fastapi import FastAPI, HTTPException, Header, Depends, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
@@ -9,12 +9,18 @@ from app.ledger import create_customer, add_entry, get_ledger, daily_summary
 from app.assistant import parse_command
 from app.llm import chat as llm_chat
 
-app = FastAPI(title=f"{APP_NAME} API", version="0.3.0",
+app = FastAPI(title=f"{APP_NAME} API", version="0.3.1",
               description="Local-first JARVIS foundation. Financial writes require explicit confirmation.")
 
-def require_auth(x_jarvis_token: str | None = Header(default=None)):
-    if API_TOKEN and x_jarvis_token != API_TOKEN:
-        raise HTTPException(status_code=401, detail="Invalid or missing JARVIS token")
+def require_auth(request: Request, x_jarvis_token: str | None = Header(default=None)):
+    if API_TOKEN:
+        if x_jarvis_token != API_TOKEN:
+            raise HTTPException(status_code=401, detail="Invalid or missing JARVIS token")
+        return True
+    # Safe default: without a configured token, data and write APIs are local-only.
+    host = request.client.host if request.client else None
+    if host not in {"127.0.0.1", "::1", "testclient"}:
+        raise HTTPException(status_code=403, detail="Set JARVIS_API_TOKEN before using this API over a network")
     return True
 
 @app.on_event("startup")
@@ -33,7 +39,7 @@ app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), na
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": APP_NAME, "version": "0.3.0"}
+    return {"ok": True, "service": APP_NAME, "version": "0.3.1"}
 
 @app.post("/customers", dependencies=[Depends(require_auth)])
 def post_customer(payload: CustomerCreate):

@@ -1,5 +1,9 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+# Load local development settings before reading environment variables.
+load_dotenv()
 
 APP_NAME = os.getenv("JARVIS_APP_NAME", "JARVIS")
 DATA_DIR = Path(os.getenv("JARVIS_DATA_DIR", "./data"))
