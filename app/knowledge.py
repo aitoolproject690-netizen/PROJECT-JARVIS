@@ -14,6 +14,8 @@ _PRIVATE_MARKERS = (
     "my account", "my bank", "my balance", "my phone", "my mobile",
     "my contact", "my address", "my name", "my password", "my otp",
     "my pin", "my transaction", "my customer", "my shop", "our shop",
+    "mera address", "mera phone", "mera mobile", "mera naam", "meri address",
+    "mera number", "meri number", "mere account", "mera balance",
     "my ledger", "my account number", "account number", "bank balance",
     "phone number", "mobile number", "contact number", "customer ledger",
     "shop ledger", "customer ka udhaar", "mere customer", "meri dukan",
