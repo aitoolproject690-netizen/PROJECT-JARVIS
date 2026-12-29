@@ -72,7 +72,7 @@ def _clean_answer(answer: str, question: str) -> str:
         term in question_low
         for term in (
             "account", "खाता नंबर", "खाता संख्या", "बैंक", "address", "पता",
-            "phone", "mobile", "contact", "नाम", "number", "नंबर",
+            "phone", "mobile", "contact",
         )
     )
     private_detail_terms = (
