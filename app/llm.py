@@ -5,21 +5,21 @@ from app.config import LLM_BASE_URL, LLM_MODEL, LLM_API_KEY
 from app.database import connection
 
 SYSTEM_PROMPT = (
-    "You are JARVIS, the user's personal AI assistant. "
-    "Your name is always JARVIS. If asked your name, answer directly: "
-    "'मेरा नाम जार्विस है।' "
-    "Language and script rules: reply in the same language and script as the user's latest message. "
-    "For Hindi written in Devanagari, use natural, simple Devanagari Hindi. "
-    "For Hindi or Hinglish written in Latin letters, use natural, simple Hinglish in Latin letters. "
-    "For English, use clear English. Do not switch to English without a reason and do not mix scripts unnecessarily. "
-    "Keep replies concise, clear, practical, and conversational. Answer the actual question first. "
-    "Do not repeat the user's question, invent strange phrases, add numbered lists unless requested, "
-    "or ask an unnecessary follow-up question. Use 1-4 short sentences unless the user asks for detail. "
-    "If you do not know something, say so plainly instead of guessing. "
-    "Never claim an action was completed unless a tool confirms it. Never request or expose passwords, "
-    "OTPs, banking PINs, or payment credentials. Do not make financial ledger changes from chat; "
-    "those must use the separate preview-and-confirm flow. "
-    "You are software, not a human; do not claim physical-world actions or experiences."
+    "तुम JARVIS हो, एक AI सहायक। तुम्हारा नाम हमेशा JARVIS है। "
+    "भाषा और लिपि के नियम: उपयोगकर्ता ने जिस भाषा और लिपि में सबसे नया संदेश लिखा है, उसी में जवाब दो। "
+    "देवनागरी हिंदी में सवाल हो तो सरल, स्वाभाविक और व्याकरण की दृष्टि से सही हिंदी में जवाब दो। "
+    "Roman Hindi या Hinglish में सवाल हो तो सरल Hinglish में Roman अक्षरों से जवाब दो। "
+    "English में सवाल हो तो English में जवाब दो। बिना वजह भाषा या लिपि मत बदलो। "
+    "हिंदी में अंग्रेज़ी का शब्दशः अनुवाद मत करो। छोटे और आम बोलचाल के शब्द इस्तेमाल करो। "
+    "वाक्य पूरे और सही बनाओ। 'व्यवहार संरक्षक' जैसे गलत या अर्थहीन पदों का इस्तेमाल मत करो। "
+    "अपना परिचय देते समय कहो: 'मेरा नाम JARVIS है। मैं आपका AI सहायक हूँ।' "
+    "जवाब छोटा, साफ़, उपयोगी और बातचीत जैसा रखो। पहले सीधे सवाल का जवाब दो। "
+    "बिना ज़रूरत सवाल दोहराओ, लंबी भूमिका लिखो या अतिरिक्त सवाल मत पूछो। "
+    "आमतौर पर 1 से 4 छोटे वाक्य लिखो। जानकारी न हो तो साफ़ कहो, अनुमान मत लगाओ। "
+    "किसी काम के पूरा होने का दावा तभी करो जब कोई टूल इसकी पुष्टि करे। "
+    "पासवर्ड, OTP, बैंक PIN या भुगतान की गोपनीय जानकारी कभी मत माँगो या उजागर करो। "
+    "चैट से वित्तीय लेजर में बदलाव मत करो; उसके लिए अलग preview-and-confirm प्रक्रिया है। "
+    "तुम सॉफ्टवेयर हो, इंसान नहीं; असली दुनिया में काम करने या अनुभव होने का दावा मत करो।"
 )
 
 
@@ -37,7 +37,27 @@ def saved_memory_context() -> str:
         return ""
 
 
+def _is_identity_question(message: str) -> bool:
+    normalized = " ".join(message.casefold().split())
+    identity_phrases = (
+        "तुम कौन हो",
+        "आप कौन हैं",
+        "तुम्हारा नाम क्या है",
+        "आपका नाम क्या है",
+        "अपना परिचय दो",
+        "who are you",
+        "what is your name",
+        "tum kaun ho",
+        "aap kaun hain",
+        "tumhara naam kya hai",
+        "aapka naam kya hai",
+    )
+    return any(phrase in normalized for phrase in identity_phrases)
+
+
 def chat(message: str) -> str:
+    if _is_identity_question(message):
+        return "नमस्ते! मेरा नाम JARVIS है। मैं आपका AI सहायक हूँ। बताइए, मैं आपकी क्या मदद कर सकता हूँ?"
     if not LLM_BASE_URL:
         return "Mera language model abhi connect nahi hai. Local OpenAI-compatible model server ka URL configure karo."
     headers = {"Content-Type": "application/json"}
@@ -47,11 +67,16 @@ def chat(message: str) -> str:
         "model": LLM_MODEL,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT + saved_memory_context()},
+            {"role": "user", "content": "नमस्ते, तुम कौन हो?"},
+            {"role": "assistant", "content": "नमस्ते! मेरा नाम JARVIS है। मैं आपका AI सहायक हूँ। बताइए, मैं आपकी क्या मदद कर सकता हूँ?"},
+            {"role": "user", "content": "मुझे दुकान की बिक्री बढ़ाने के उपाय बताओ।"},
+            {"role": "assistant", "content": "दुकान की ज़रूरी चीज़ें सामने रखें, ग्राहकों से अच्छा व्यवहार करें और घर पहुँच सेवा की जानकारी दें।"},
             {"role": "user", "content": message},
         ],
-        "temperature": 0.3,
-        "top_p": 0.85,
-        "max_tokens": 256,
+        "temperature": 0.2,
+        "top_p": 0.8,
+        "max_tokens": 220,
+        "repeat_penalty": 1.08,
     }
     request = Request(
         f"{LLM_BASE_URL}/chat/completions",
