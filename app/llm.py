@@ -4,6 +4,8 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from app.config import LLM_BASE_URL, LLM_MODEL, LLM_API_KEY
 from app.knowledge import lookup_knowledge
+from app.planner import make_plan
+from app.calculator import calculate, CalculationError
 
 
 SYSTEM_PROMPT = """You are JARVIS, a practical and reliable AI assistant.
@@ -113,12 +115,25 @@ def chat(message: str) -> str:
     if identity_response:
         return identity_response
 
+    # Route clear requests to deterministic tools before calling the small local model.
+    plan = make_plan(message)
+    if plan["tool"] == "calculator":
+        try:
+            result = calculate(plan["expression"])
+            if re.search(r"[\\u0900-\\u097f]", message):
+                return f"जवाब: {result}"
+            if re.search(r"\\b(?:what|calculate|result|solve)\\b", message.casefold()):
+                return f"Result: {result}"
+            return f"Hisab: {result}"
+        except CalculationError as exc:
+            return f"Hisab nahi ho paaya: {exc}"
+
     if not LLM_BASE_URL:
         return "Local AI model connect nahi hai. Pehle model server ka URL configure karna hoga."
 
-    # Retrieve only general factual queries. The retrieval module blocks likely
-    # personal, financial and shop-ledger messages before anything leaves the phone.
-    knowledge = lookup_knowledge(message)
+    # Public retrieval is only attempted for questions classified as general knowledge.
+    # knowledge.py applies a second privacy gate before sending anything externally.
+    knowledge = lookup_knowledge(message) if plan["tool"] == "knowledge" else ""
 
     headers = {"Content-Type": "application/json"}
     if LLM_API_KEY:
