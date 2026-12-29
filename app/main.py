@@ -15,7 +15,7 @@ from app.llm import chat as llm_chat, clear_conversation
 STATIC_DIR = Path(__file__).parent / "static"
 
 class JarvisHandler(BaseHTTPRequestHandler):
-    server_version = "JARVIS/0.4"
+    server_version = "JARVIS/0.5"
 
     def log_message(self, fmt, *args):
         # Keep the local Termux console readable; request errors are returned as JSON.
@@ -86,7 +86,7 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 return self._json(400, {"detail": "Invalid static path"})
             return self._serve_file(target)
         if path == "/health":
-            return self._json(200, {"ok": True, "service": APP_NAME, "version": "0.4.0"})
+            return self._json(200, {"ok": True, "service": APP_NAME, "version": "0.5.0"})
         if not self._require_auth():
             return
         if path == "/customers":
