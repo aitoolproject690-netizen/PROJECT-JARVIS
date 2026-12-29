@@ -126,6 +126,25 @@ def _is_shop_feeling(message: str) -> bool:
     )
 
 
+def _is_general_emotional_distress(message: str) -> bool:
+    """Recognize first-person distress without assuming its cause."""
+    distress_markers = (
+        "pareshan", "tension", "dukhi", "udaas", "udas", "ghabra",
+        "mann kharab", "man kharab", "mood off", "mood kharab",
+        "dil udaas", "rona aa", "akela lag", "thak gaya", "thak gayi",
+        "परेशान", "तनाव", "दुखी", "उदास", "घबर", "मन खराब",
+        "मूड खराब", "अकेला लग", "अकेली लग", "रोने का मन",
+    )
+    personal_state_markers = (
+        "main ", "mai ", "mujhe ", "mera ", "meri ", "man ", "mann ",
+        "mood ", "i feel", "i am ", "i'm ", "feeling ",
+        "मैं ", "मुझे ", "मेरा ", "मेरी ", "मन ", "मेरा मन",
+    )
+    has_distress = any(marker in message for marker in distress_markers)
+    has_personal_state = any(marker in message for marker in personal_state_markers)
+    return has_distress and has_personal_state
+
+
 def _is_general_knowledge_question(text: str) -> bool:
     if _is_personal_question(text):
         return False
@@ -168,6 +187,13 @@ def make_plan(message: str) -> dict:
         return {
             "intent": "shop_emotional_support",
             "tool": "shop_feeling",
+            "requires_confirmation": False,
+        }
+
+    if _is_general_emotional_distress(normalized_digits):
+        return {
+            "intent": "general_emotional_support",
+            "tool": "general_feeling",
             "requires_confirmation": False,
         }
 
