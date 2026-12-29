@@ -142,7 +142,7 @@ def _should_include_saved_facts(message: str) -> bool:
 
 def _shop_feeling_response(message: str) -> str:
     """Respond empathetically to a bad day at the shop without guessing why."""
-    if re.search(r"[\\u0900-\\u097f]", message):
+    if re.search(r"[\u0900-\u097f]", message):
         return (
             "क्या हुआ भाई? आज दुकान पर ग्राहक कम आए, बिक्री कम रही, "
             "या किसी और बात से मन खराब हुआ? बताओ, मैं सुन रहा हूँ।"
