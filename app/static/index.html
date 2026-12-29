@@ -42,6 +42,7 @@
       <input id="command" type="text" placeholder="Bolo ya yahan likho..." autocomplete="off">
       <button id="send" class="send-button" aria-label="Send message">➤</button>
     </div>
+    <div id="preview" class="preview hidden"></div>
   </section>
 
   <details class="settings">
@@ -50,7 +51,7 @@
       <label for="token">JARVIS API token (only if configured)</label>
       <div class="inline-fields"><input id="token" type="password" autocomplete="off" placeholder="API token"><button id="saveToken">Save</button></div>
       <div class="setting-row"><span>AI engine</span><strong id="aiMode">Checking…</strong></div>
-      <button id="clearMemory" class="text-button">Clear recent conversation context</button>
+      <button id="clearConversation" class="text-button">Clear recent conversation context</button>
       <details class="legacy-tools">
         <summary>Shop ledger and saved notes</summary>
         <div class="legacy-content">

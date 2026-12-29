@@ -36,7 +36,7 @@ The backend listens only on \`127.0.0.1:8000\`; it is not exposed to your Wi-Fi 
 
 ## Gemini voice-and-action brain
 
-Set `GEMINI_API_KEY` in the private Termux `.env` file to enable Gemini intent understanding and allow-listed Android actions. The key stays on the phone-side backend and is never put in the APK or browser storage. The model defaults to `gemini-3.6-flash`; `GEMINI_MODEL` can override it. Without a key, the existing local Qwen route remains available.
+Run `bash scripts/configure-gemini.sh` in Termux and enter your Google AI Studio API key when prompted. This writes `GEMINI_API_KEY` into the private Termux `.env` file to enable Gemini intent understanding and allow-listed Android actions. The key stays on the phone-side backend and is never put in the APK or browser storage. The model defaults to `gemini-3.8-flash`; `GEMINI_MODEL` can override it. Without a key, the existing local Qwen route remains available.
 
 Voice actions include opening YouTube/WhatsApp/Instagram, searching YouTube, preparing a WhatsApp message for review and send, opening an Instagram DM and copying a draft for manual paste/send, and opening the phone dialer after contact lookup. JARVIS does not silently send messages or place calls. Speaking to a caller inside an ordinary SIM call is not included in this release.
 

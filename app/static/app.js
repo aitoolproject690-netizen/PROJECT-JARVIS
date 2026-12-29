@@ -69,7 +69,13 @@ window.onJarvisSpeechFinished=()=>{
   if(voiceMode&&!sending)setTimeout(startListening,350);
 };
 window.onJarvisSpeechError=message=>{
-  addMessage("assistant",message||"Awaaz samajh nahi aayi. Dobara bolna.");
+  const detail=String(message||"Awaaz samajh nahi aayi. Dobara bolna.");
+  addMessage("assistant",detail);
+  if(/permission|not available|network/i.test(detail)){
+    voiceMode=false;
+    setVoiceState("idle");
+    return;
+  }
   setVoiceState("idle");
   if(voiceMode&&!sending)setTimeout(startListening,700);
 };
@@ -118,7 +124,20 @@ async function sendCommand(){
     const response=await api("/assistant/command",{method:"POST",body:JSON.stringify({text})});
     if(response.intent==="ledger_preview"){
       pendingPreview=response;
-      say("Khata entry preview taiyaar hai: "+response.customer_name+", "+response.amount_rupees+" rupaye. Save karne ke liye settings mein shop ledger kholna hoga.");
+      $("preview").classList.remove("hidden");
+      $("preview").innerHTML="<strong>Khata entry confirm karo?</strong><p>"+
+        escapeHtml(response.customer_name)+" · ₹"+escapeHtml(response.amount_rupees)+" · "+
+        (response.entry_type==="credit"?"Udhar":"Jama")+
+        "</p><div class='preview-actions'><button id='confirmEntry' class='confirm-entry'>Save entry</button>"+
+        "<button id='cancelEntry'>Cancel</button></div>";
+      $("confirmEntry").onclick=confirmEntry;
+      $("cancelEntry").onclick=()=>{
+        pendingPreview=null;
+        $("preview").classList.add("hidden");
+        $("preview").replaceChildren();
+        say("Entry cancel kar di. Khate mein koi badlav nahi hua.");
+      };
+      say("Khata entry ka preview taiyaar hai. Save karne se pehle details dekh lo.");
       return;
     }
     if(response.intent==="show_ledger"){
@@ -153,6 +172,28 @@ async function sendCommand(){
       setVoiceState("idle");
     }
     if(!voiceMode)input.focus();
+  }
+}
+async function confirmEntry(){
+  if(!pendingPreview)return;
+  const entry=pendingPreview;
+  $("confirmEntry").disabled=true;
+  try{
+    const result=await api("/assistant/confirm-ledger",{method:"POST",body:JSON.stringify({
+      customer_name:entry.customer_name,
+      amount_rupees:entry.amount_rupees,
+      entry_type:entry.entry_type,
+      note:"Voice command confirmed"
+    })});
+    pendingPreview=null;
+    $("preview").classList.add("hidden");
+    $("preview").replaceChildren();
+    $("customer").value=result.customer.name;
+    say("Khata update ho gaya. Naya baki ₹"+result.balance_rupees);
+    await showLedger();
+  }catch(error){
+    say("Entry save nahi hui: "+error.message);
+    if($("confirmEntry"))$("confirmEntry").disabled=false;
   }
 }
 async function showLedger(){

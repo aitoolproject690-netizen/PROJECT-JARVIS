@@ -1,5 +1,6 @@
 import unittest
 from app import gemini
+from app.assistant import parse_command
 
 
 class GeminiActionParsingTests(unittest.TestCase):
@@ -45,6 +46,10 @@ class GeminiActionParsingTests(unittest.TestCase):
     def test_open_app_uses_allow_list(self):
         self.assertIsNone(gemini._validate_action("open_app", {"app": "settings"}))
         self.assertEqual(gemini._validate_action("open_app", {"app": "youtube"}), {"app": "youtube"})
+
+    def test_jarvis_wake_word_does_not_swallow_device_command(self):
+        result = parse_command("JARVIS, YouTube par Arijit Singh chala")
+        self.assertEqual(result["intent"], "unknown")
 
     def test_history_can_be_cleared(self):
         gemini._HISTORY.append({"role": "user", "parts": [{"text": "test"}]})

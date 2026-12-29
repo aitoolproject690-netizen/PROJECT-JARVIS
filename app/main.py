@@ -12,6 +12,7 @@ from app.ledger import create_customer, add_entry, get_ledger, daily_summary
 from app.assistant import parse_command
 from app.llm import chat as llm_chat, clear_conversation
 from app.gemini import interpret_command, clear_history as clear_gemini_history
+from app.planner import make_plan
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -152,6 +153,17 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 if legacy.get("intent") in {"show_ledger", "ledger_preview"}:
                     return self._json(200, legacy)
                 if GEMINI_API_KEY:
+                    plan = make_plan(text)
+                    local_tools = {
+                        "calculator", "calculation_unrecognized", "shop_feeling",
+                        "general_feeling", "shop_advice", "live_search_unavailable",
+                        "knowledge",
+                    }
+                    if plan.get("tool") in local_tools:
+                        return self._json(200, {
+                            "intent": "chat", "source": "local",
+                            "message": llm_chat(text),
+                        })
                     return self._json(200, interpret_command(text))
                 return self._json(200, legacy)
 
