@@ -53,6 +53,12 @@ async function loadMemory(){
  }catch(e){$("memoryList").textContent=e.message;}
 }
 $("send").onclick=sendCommand;$("showLedger").onclick=showLedger;
+$("clearConversation").onclick=async()=>{
+  try{
+    await api("/assistant/conversation/clear",{method:"POST",body:JSON.stringify({})});
+    say("Pichhli chat ka context clear kar diya.");
+  }catch(e){say("Chat context clear nahi hua: "+e.message);}
+};
 $("saveToken").onclick=()=>{localStorage.setItem("jarvis_token",$("token").value);$("token").value="";say("Token is browser mein save kar diya.");health();};
 $("saveMemory").onclick=async()=>{const content=$("memoryContent").value.trim();if(!content)return;try{await api("/memory",{method:"POST",body:JSON.stringify({category:$("memoryCategory").value.trim()||"note",content})});$("memoryContent").value="";await loadMemory();say("Memory save ho gayi.");}catch(e){say("Memory save nahi hui: "+e.message);}};
 $("waShare").onclick=()=>{const text=$("waText").value;if(window.JarvisNative?.shareWhatsApp)window.JarvisNative.shareWhatsApp(text);else window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank");};
