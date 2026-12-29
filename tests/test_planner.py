@@ -29,6 +29,22 @@ class PlannerTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertEqual(make_plan(phrase)["tool"], "shop_feeling")
 
+    def test_general_emotional_distress_is_separate_from_shop_support(self):
+        phrases = (
+            "Mera man thoda pareshan hai",
+            "Mujhe bahut tension ho rahi hai",
+            "I feel sad today",
+            "मेरा मन थोड़ा परेशान है",
+            "मुझे बहुत तनाव हो रहा है",
+            "आज मैं उदास हूँ",
+        )
+        for phrase in phrases:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(make_plan(phrase)["tool"], "general_feeling")
+
+        self.assertEqual(make_plan("Aaj dukan main acha nahi laga")["tool"], "shop_feeling")
+        self.assertEqual(make_plan("Aaj dukan par grahak kam aaye")["tool"], "shop_advice")
+
     def test_personal_questions_are_not_sent_to_encyclopedia(self):
         self.assertEqual(make_plan("Mera pasandida rang kya hai?")["tool"], "local_model")
         self.assertEqual(make_plan("मेरी दुकान में ग्राहक कम हैं, क्या करूँ?")["tool"], "shop_advice")
