@@ -1,1 +1,0 @@
-Automated CI verification marker. No secrets or personal data.
