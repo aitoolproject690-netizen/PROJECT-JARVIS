@@ -77,6 +77,11 @@ class JarvisApiTests(unittest.TestCase):
         })
         self.assertEqual(result["balance_rupees"], 200.0)
 
+    def test_clear_conversation_context(self):
+        result = self.request("POST", "/assistant/conversation/clear", {})
+        self.assertTrue(result["cleared"])
+        self.assertEqual(result["storage"], "memory_only")
+
     def test_memory_create_list_delete(self):
         created = self.request("POST", "/memory", {"category": "preference", "content": "Test memory"})
         memories = self.request("GET", "/memory")
