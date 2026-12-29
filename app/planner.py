@@ -117,7 +117,9 @@ def _is_shop_feeling(message: str) -> bool:
     feeling_markers = (
         "acha nahi", "achha nahi", "accha nahi", "man nahi laga",
         "mann nahi laga", "mood kharab", "bura laga", "pareshan",
-        "dukhi", "udaas", "अच्छा नहीं लगा", "मन नहीं लगा",
+        "dukhi", "udaas", "felt bad", "not happy", "not good",
+        "sad", "upset", "disappointed", "rough day", "bad day",
+        "feeling low", "mood was off", "अच्छा नहीं लगा", "मन नहीं लगा",
         "मूड खराब", "बुरा लगा", "परेशान", "उदास",
     )
     return (
