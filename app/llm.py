@@ -150,6 +150,9 @@ def _reply_language(message: str) -> str:
         "mujhe", "mera", "meri", "main", "mai", "mann", "man",
         "pareshan", "pareshani", "udaas", "udas", "dukhi", "ghabra",
         "akela", "thak gaya", "thak gayi", "kya hua", "nahi",
+        "kharab", "acha", "achha", "accha", "laga", "lag raha",
+        "lag rahi", "hai", "hoga", "ho raha", "ho rahi", "pe", "par",
+        "aaj", "dukan", "dukaan", "grahak", "bikri", "batao",
     )
     if any(re.search(rf"(?<![a-z]){re.escape(marker)}(?![a-z])", lowered)
            for marker in hinglish_markers):
