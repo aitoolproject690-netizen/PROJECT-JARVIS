@@ -13,6 +13,7 @@ from app.assistant import parse_command
 from app.llm import chat as llm_chat, clear_conversation
 from app.gemini import interpret_command, clear_history as clear_gemini_history
 from app.planner import make_plan
+from app.device_commands import detect_device_command
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -147,6 +148,13 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 text = str(body.get("text", "")).strip()
                 if not text or len(text) > 500:
                     raise ValueError("Command must be between 1 and 500 characters")
+
+                # Explicit app-launch and YouTube search requests must work even
+                # when Gemini is unavailable or its function-calling response fails.
+                device_command = detect_device_command(text)
+                if device_command:
+                    return self._json(200, device_command)
+
                 legacy = parse_command(text)
                 # Preserve deterministic shop-ledger safeguards. Other commands and
                 # conversation go through Gemini when a key is configured.
