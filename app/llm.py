@@ -1,11 +1,28 @@
 import json
 import re
+from collections import deque
+from threading import RLock
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from app.config import LLM_BASE_URL, LLM_MODEL, LLM_API_KEY
 from app.knowledge import lookup_knowledge
 from app.planner import make_plan
 from app.calculator import calculate, CalculationError
+
+
+_HISTORY = deque(maxlen=8)  # Four recent turns, held in RAM only.
+_HISTORY_LOCK = RLock()
+
+
+def clear_conversation() -> None:
+    with _HISTORY_LOCK:
+        _HISTORY.clear()
+
+
+def _remember(user_message: str, assistant_message: str) -> None:
+    with _HISTORY_LOCK:
+        _HISTORY.append({"role": "user", "content": user_message[:1600]})
+        _HISTORY.append({"role": "assistant", "content": assistant_message[:1600]})
 
 
 SYSTEM_PROMPT = """You are JARVIS, a practical and reliable AI assistant.
@@ -113,6 +130,7 @@ def chat(message: str) -> str:
 
     identity_response = _identity_response(message)
     if identity_response:
+        _remember(message, identity_response)
         return identity_response
 
     # Route clear requests to deterministic tools before calling the small local model.
@@ -121,10 +139,13 @@ def chat(message: str) -> str:
         try:
             result = calculate(plan["expression"])
             if re.search(r"[\\u0900-\\u097f]", message):
-                return f"जवाब: {result}"
-            if re.search(r"\\b(?:what|calculate|result|solve)\\b", message.casefold()):
-                return f"Result: {result}"
-            return f"Hisab: {result}"
+                answer = f"जवाब: {result}"
+            elif re.search(r"\\b(?:what|calculate|result|solve)\\b", message.casefold()):
+                answer = f"Result: {result}"
+            else:
+                answer = f"Hisab: {result}"
+            _remember(message, answer)
+            return answer
         except CalculationError as exc:
             return f"Hisab nahi ho paaya: {exc}"
 
@@ -148,6 +169,9 @@ def chat(message: str) -> str:
                 + knowledge
             ),
         })
+    with _HISTORY_LOCK:
+        recent_history = list(_HISTORY)
+    messages.extend(recent_history)
     messages.append({"role": "user", "content": message})
 
     payload = {
@@ -179,6 +203,7 @@ def chat(message: str) -> str:
             )
         answer = _clean_answer(answer, message)
         if answer:
+            _remember(message, answer)
             return answer
         return "Maaf kijiye, is baar main saaf aur bharosemand jawab nahi bana paaya. Sawaal ek baar chhote shabdon mein poochhein."
     except (HTTPError, URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError, OSError):
