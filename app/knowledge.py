@@ -11,13 +11,17 @@ from urllib.error import URLError, HTTPError
 
 
 _PRIVATE_MARKERS = (
-    "my ", "me ", "mine ", "mera ", "meri ", "mere ", "mujhe ", "hamara ",
-    "my account", "account number", "phone", "mobile", "contact", "address",
-    "password", "otp", "pin", "bank", "balance", "transaction", "customer",
-    "shop", "dukan", "dukaan", "udhaar", "baki", "baaki", "ledger", "khata",
-    "account", "खाता", "बैंक", "मोबाइल", "फोन", "पता", "पासवर्ड", "ओटीपी",
-    "मेरा", "मेरी", "मेरे", "मुझे", "हमारा", "मेरी दुकान", "दुकान",
-    "उधार", "बाकी", "ग्राहक", "हिसाब", "पैसे", "रकम",
+    "my account", "my bank", "my balance", "my phone", "my mobile",
+    "my contact", "my address", "my name", "my password", "my otp",
+    "my pin", "my transaction", "my customer", "my shop", "our shop",
+    "my ledger", "my account number", "account number", "bank balance",
+    "phone number", "mobile number", "contact number", "customer ledger",
+    "shop ledger", "customer ka udhaar", "mere customer", "meri dukan",
+    "meri dukaan", "mera bank", "mera khata", "mere paise", "meri rakam",
+    "मेरा खाता", "मेरे खाते", "मेरा बैंक", "बैंक बैलेंस", "फोन नंबर",
+    "मोबाइल नंबर", "संपर्क नंबर", "मेरा पता", "मेरा नाम", "मेरे पैसे",
+    "मेरे ग्राहक", "ग्राहक का उधार", "दुकान का हिसाब", "दुकान का खाता",
+    "पासवर्ड बताओ", "ओटीपी बताओ", "यूपीआई पिन",
 )
 
 _GENERAL_QUESTION_MARKERS = (
