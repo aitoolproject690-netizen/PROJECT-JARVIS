@@ -105,6 +105,20 @@ class ConversationContextTests(unittest.TestCase):
             answer = llm.chat("15 गुना किताब 600 लीटर")
         self.assertIn("गणित का सवाल साफ़ नहीं", answer)
 
+    def test_low_customer_shop_question_gets_practical_answer_without_model(self):
+        with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
+            answer = llm.chat("Aaj dukan mein grahak kam aaye, kya karun?")
+        self.assertIn("Roz bikne wale items", answer)
+        self.assertIn("price", answer)
+        self.assertNotIn("neela", answer.casefold())
+
+    def test_model_prompt_history_is_bounded(self):
+        for index in range(7):
+            llm._remember("user " + str(index) + " x" * 300, "assistant " + str(index) + " y" * 300)
+        history = llm._prompt_history()
+        self.assertLessEqual(len(history), 8)
+        self.assertLessEqual(sum(len(item["content"]) for item in history), 1800)
+
 
 if __name__ == "__main__":
     unittest.main()
