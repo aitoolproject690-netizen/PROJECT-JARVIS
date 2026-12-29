@@ -37,27 +37,35 @@ def saved_memory_context() -> str:
         return ""
 
 
-def _is_identity_question(message: str) -> bool:
+def _identity_response(message: str) -> str:
     normalized = " ".join(message.casefold().split())
-    identity_phrases = (
-        "तुम कौन हो",
-        "आप कौन हैं",
-        "तुम्हारा नाम क्या है",
-        "आपका नाम क्या है",
-        "अपना परिचय दो",
-        "who are you",
-        "what is your name",
+    english_phrases = ("who are you", "what is your name")
+    hinglish_phrases = (
         "tum kaun ho",
         "aap kaun hain",
         "tumhara naam kya hai",
         "aapka naam kya hai",
     )
-    return any(phrase in normalized for phrase in identity_phrases)
+    hindi_phrases = (
+        "तुम कौन हो",
+        "आप कौन हैं",
+        "तुम्हारा नाम क्या है",
+        "आपका नाम क्या है",
+        "अपना परिचय दो",
+    )
+    if any(phrase in normalized for phrase in english_phrases):
+        return "Hi! I'm JARVIS, your AI assistant. What can I help you with?"
+    if any(phrase in normalized for phrase in hinglish_phrases):
+        return "Namaste! Mera naam JARVIS hai. Main aapka AI assistant hoon. Bataiye, main aapki kya madad kar sakta hoon?"
+    if any(phrase in normalized for phrase in hindi_phrases):
+        return "नमस्ते! मेरा नाम JARVIS है। मैं आपका AI सहायक हूँ। बताइए, मैं आपकी क्या मदद कर सकता हूँ?"
+    return ""
 
 
 def chat(message: str) -> str:
-    if _is_identity_question(message):
-        return "नमस्ते! मेरा नाम JARVIS है। मैं आपका AI सहायक हूँ। बताइए, मैं आपकी क्या मदद कर सकता हूँ?"
+    identity_response = _identity_response(message)
+    if identity_response:
+        return identity_response
     if not LLM_BASE_URL:
         return "Mera language model abhi connect nahi hai. Local OpenAI-compatible model server ka URL configure karo."
     headers = {"Content-Type": "application/json"}
