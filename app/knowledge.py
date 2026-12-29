@@ -30,9 +30,9 @@ _GENERAL_QUESTION_MARKERS = (
     "what is ", "what are ", "who is ", "who was ", "where is ", "when did ",
     "when was ", "why does ", "why is ", "how does ", "how do ", "how is ",
     "how are ", "explain ", "define ", "tell me about ",
-    "kya hai", "kaun hai", "kaun tha", "kahan hai", "kab hua", "kab tha",
+    "kya hai", "kya hota", "kya hoti", "kya hote", "kaun hai", "kaun tha", "kahan hai", "kab hua", "kab tha",
     "kyun", "kaise kaam", "kaise hota", "samjhao", "ke bare mein",
-    "क्या है", "कौन है", "कौन था", "कहाँ है", "कहां है", "कब हुआ",
+    "क्या है", "क्या होता", "क्या होती", "क्या होते", "कौन है", "कौन था", "कहाँ है", "कहां है", "कब हुआ",
     "क्यों", "कैसे काम", "कैसे होता", "समझाओ", "के बारे में",
 )
 
