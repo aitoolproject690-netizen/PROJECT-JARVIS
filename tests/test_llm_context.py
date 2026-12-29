@@ -64,6 +64,11 @@ class ConversationContextTests(unittest.TestCase):
             for item in messages
         ))
 
+    def test_live_question_is_not_guessed_without_search(self):
+        with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
+            answer = llm.chat("आज की खबरें बताओ")
+        self.assertIn("लाइव-सर्च", answer)
+
     def test_calculation_does_not_call_local_model(self):
         with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
             self.assertEqual(llm.chat("2 + 2"), "Hisab: 4")
