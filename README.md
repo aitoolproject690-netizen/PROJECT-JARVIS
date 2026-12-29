@@ -5,26 +5,28 @@ A local-first personal assistant for Android with a Python backend designed to r
 ## Start on your Android phone
 1. Install Termux from its official F-Droid or GitHub source.
 2. Open Termux and paste:
-```bash
+\`\`\`bash
 pkg update -y && pkg install -y curl bash && bash -c "$(curl -fsSL https://raw.githubusercontent.com/aitoolproject690-netizen/PROJECT-JARVIS/main/scripts/install-termux.sh)"
-```
+\`\`\`
 3. Start the local backend:
-```bash
+\`\`\`bash
 bash ~/PROJECT-JARVIS/scripts/start-termux.sh
-```
+\`\`\`
 4. Install the JARVIS APK from the link in this chat and open it. Keep Termux running while using JARVIS.
 
-The backend listens only on `127.0.0.1:8000`; it is not exposed to your Wi-Fi network.
+The backend listens only on \`127.0.0.1:8000\`; it is not exposed to your Wi-Fi network.
 
 ## Included features
 - Android app shell with native Hindi speech recognition and Android text-to-speech.
 - Shop ledger for customer udhaar, payments, balances and daily totals.
 - Conservative Hindi/Hinglish command preview. Ledger changes require a separate confirmation.
 - Intent router for arithmetic, explicit general-knowledge questions, and ordinary conversation.
-- Safe deterministic calculator for basic arithmetic and percentages.
-- Four recent chat turns kept in RAM only, with a visible clear-context control.
-- Privacy-gated Wikipedia introductions for explicit general-knowledge questions; ordinary chat and shop messages are not sent to Wikipedia.
-- Persistent user-managed notes; saved notes are not automatically sent to the AI.
+- Safe deterministic calculator for basic arithmetic and percentages, including common Roman Hindi and Devanagari multiplication wording.
+- Six recent chat turns kept in RAM, with a visible clear-context control.
+- Explicit "yaad rakhna / remember this" facts stored locally in SQLite as a separate persistent memory category.
+- Saved explicit facts remain available after the short-term chat context is cleared; clearing chat does not delete saved facts.
+- Privacy-gated Wikipedia introductions for explicit general-knowledge questions; personal questions and shop messages are not sent to Wikipedia.
+- Persistent user-managed notes; ordinary user-managed notes are not automatically sent to the AI.
 - Optional connection to an OpenAI-compatible local model server.
 - WhatsApp share hand-off and phone dialer hand-off.
 - Image picker preview.
@@ -32,17 +34,17 @@ The backend listens only on `127.0.0.1:8000`; it is not exposed to your Wi-Fi ne
 - GitHub Actions tests and Android APK build.
 
 ## Local model
-The Termux installer writes a local `.env` pointing to `http://127.0.0.1:18080/v1` with model name `local-model`. This works only if a compatible local model server is already running on that port. If it is not running, normal assistant chat will report that the model is unavailable; the ledger and local functions still work. The small phone model is not equivalent to human-level general intelligence.
+The Termux installer writes a local \`.env\` pointing to \`http://127.0.0.1:18080/v1\` with model name \`local-model\`. This works only if a compatible local model server is already running on that port. If it is not running, normal assistant chat will report that the model is unavailable; the ledger and local functions still work. The small phone model is not equivalent to human-level general intelligence. Deterministic tools handle selected tasks, but free-form reasoning remains limited by the chosen model.
 
 ## Limitations
-- Hindi speech accuracy depends on Android's speech recognition service and installed language packs.
+- Hindi speech accuracy depends on Android's speech recognition service and installed language packs. Garbled arithmetic speech is clarified rather than guessed.
 - Camera image picker is available, but image understanding is not yet connected to a vision model.
 - WhatsApp opens a share screen; JARVIS does not silently read private chats or send messages unattended.
 - Calls open the phone dialer. AI speaking inside an ordinary cellular call requires a separate telephony integration and consent.
 - Always-on hotword and direct control of arbitrary apps/smart-home devices need further native integrations.
 
 ## Security
-- Never commit `.env`, API keys, passwords, OTPs, or the SQLite database.
+- Never commit \`.env\`, API keys, passwords, OTPs, or the SQLite database.
 - The repository is currently public; only fake demo data belongs in GitHub.
 - Without a configured API token, backend data endpoints accept only loopback requests.
 - Important ledger changes must be reviewed and confirmed.

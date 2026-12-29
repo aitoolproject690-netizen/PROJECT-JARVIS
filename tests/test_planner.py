@@ -17,6 +17,10 @@ class PlannerTests(unittest.TestCase):
     def test_devanagari_knowledge_question_is_routed_to_retrieval(self):
         self.assertEqual(make_plan("प्रकाश संश्लेषण क्या है?")["tool"], "knowledge")
 
+    def test_personal_questions_are_not_sent_to_encyclopedia(self):
+        self.assertEqual(make_plan("Mera pasandida rang kya hai?")["tool"], "local_model")
+        self.assertEqual(make_plan("मेरी दुकान में ग्राहक कम हैं, क्या करूँ?")["tool"], "local_model")
+
     def test_current_facts_are_not_guessed_without_live_search(self):
         plan = make_plan("Who is the current president of India?")
         self.assertEqual(plan["tool"], "live_search_unavailable")
@@ -28,9 +32,29 @@ class PlannerTests(unittest.TestCase):
     def test_personal_shop_message_stays_local_chat(self):
         self.assertEqual(make_plan("Aaj dukan mein grahak kam hain")["tool"], "local_model")
 
+    def test_hinglish_multiplication_phrases(self):
+        for phrase in ("15 ka 4 guna kitna hota hai?", "15 guna 4", "15 times 4"):
+            plan = make_plan(phrase)
+            self.assertEqual(plan["tool"], "calculator", phrase)
+            self.assertEqual(calculate(plan["expression"]), "60")
+
+    def test_devanagari_multiplication_phrases(self):
+        for phrase in ("15 का 4 गुना कितना होता है?", "15 गुना 4", "१५ गुणा ४ कितना होगा?"):
+            plan = make_plan(phrase)
+            self.assertEqual(plan["tool"], "calculator", phrase)
+            self.assertEqual(calculate(plan["expression"]), "60")
+
+    def test_garbled_spoken_math_is_clarified_not_guessed(self):
+        self.assertEqual(make_plan("15 गुना किताब 600 लीटर")["tool"], "calculation_unrecognized")
+
     def test_plain_arithmetic_and_percentage(self):
         self.assertEqual(calculate("2 + 3 * 4"), "14")
         plan = make_plan("15% of 200")
+        self.assertEqual(calculate(plan["expression"]), "30")
+
+    def test_devanagari_percent(self):
+        plan = make_plan("200 का 15 प्रतिशत")
+        self.assertEqual(plan["tool"], "calculator")
         self.assertEqual(calculate(plan["expression"]), "30")
 
     def test_division_by_zero_is_reported(self):

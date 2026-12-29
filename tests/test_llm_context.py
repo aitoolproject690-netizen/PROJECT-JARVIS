@@ -1,7 +1,10 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
+import app.database as database
 import app.llm as llm
 
 
@@ -23,9 +26,15 @@ class ConversationContextTests(unittest.TestCase):
     def setUp(self):
         llm.clear_conversation()
         self.requests = []
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_db_path = database.DB_PATH
+        database.DB_PATH = Path(self.temp_dir.name) / "jarvis-test.sqlite3"
+        database.init_db()
 
     def tearDown(self):
         llm.clear_conversation()
+        database.DB_PATH = self.original_db_path
+        self.temp_dir.cleanup()
 
     def fake_urlopen(self, request, timeout):
         self.requests.append(json.loads(request.data.decode("utf-8")))
@@ -64,6 +73,20 @@ class ConversationContextTests(unittest.TestCase):
             for item in messages
         ))
 
+    def test_explicit_fact_is_saved_and_survives_chat_clear(self):
+        with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
+            confirmation = llm.chat("Mere pasandida rang neeli hai. Is baat ko yaad rakhna.")
+            self.assertIn("saved memory", confirmation.casefold())
+            llm.clear_conversation()
+            answer = llm.chat("Mera pasandida rang kya hai?")
+        self.assertIn("neeli", answer.casefold())
+
+    def test_devanagari_personal_fact_answer(self):
+        with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
+            llm.chat("मेरा पसंदीदा रंग नीला है, इसे याद रखना।")
+            answer = llm.chat("मेरा पसंदीदा रंग क्या है?")
+        self.assertIn("नीला", answer)
+
     def test_live_question_is_not_guessed_without_search(self):
         with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
             answer = llm.chat("आज की खबरें बताओ")
@@ -72,6 +95,15 @@ class ConversationContextTests(unittest.TestCase):
     def test_calculation_does_not_call_local_model(self):
         with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
             self.assertEqual(llm.chat("2 + 2"), "Hisab: 4")
+
+    def test_hinglish_multiplication_is_calculated(self):
+        with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
+            self.assertEqual(llm.chat("15 ka 4 guna kitna hota hai?"), "Hisab: 60")
+
+    def test_garbled_voice_math_requests_clarification(self):
+        with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
+            answer = llm.chat("15 गुना किताब 600 लीटर")
+        self.assertIn("गणित का सवाल साफ़ नहीं", answer)
 
 
 if __name__ == "__main__":

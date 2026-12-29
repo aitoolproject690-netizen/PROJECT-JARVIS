@@ -1,47 +1,87 @@
-"""Small deterministic intent planner for JARVIS.
+"""Conservative intent routing for JARVIS.
 
-This is a router, not a pretend reasoning engine: it selects a narrowly
-defined tool only when the user's wording is clear enough.
+The planner chooses deterministic tools only when the user's wording is clear.
 """
 import re
 
+
+_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
 _KNOWLEDGE_PREFIXES = (
     "what is ", "what are ", "who is ", "who was ", "where is ",
     "when did ", "when was ", "why does ", "why is ", "how does ",
     "how do ", "how is ", "how are ", "explain ", "define ",
-    "tell me about ", "kya hai", "kaun hai", "kaun tha", "kahan hai",
-    "kab hua", "kab tha", "kyun", "kaise kaam", "kaise hota",
-    "samjhao", "ke bare mein", "क्या है", "कौन है", "कौन था",
-    "कहाँ है", "कहां है", "कब हुआ", "क्यों", "कैसे काम",
-    "कैसे होता", "समझाओ", "के बारे में",
+    "tell me about ", "kya hai", "kya hota", "kya hoti", "kya hote",
+    "kaun hai", "kaun tha", "kahan hai", "kab hua", "kab tha",
+    "kyun", "kaise kaam", "kaise hota", "samjhao", "ke bare mein",
+    "क्या है", "क्या होता", "क्या होती", "क्या होते", "कौन है",
+    "कौन था", "कहाँ है", "कहां है", "कब हुआ", "क्यों",
+    "कैसे काम", "कैसे होता", "समझाओ", "के बारे में",
+)
+
+_PERSONAL_MARKERS = (
+    "my ", "our ", "me ", "mera ", "meri ", "mere ", "hamara ",
+    "hamari ", "apna ", "apni ", "aapka ", "aapki ", "tumhara ",
+    "tumhari ", "meri dukan", "meri dukaan", "hamari dukan",
+    "hamari dukaan", "my shop", "our shop", "मेरी ", "मेरा ",
+    "मेरे ", "अपना ", "अपनी ", "आपका ", "आपकी ", "तुम्हारा ",
+    "तुम्हारी ", "दुकान में", "मेरी दुकान", "हमारी दुकान",
+)
+
+_MATH_HINT = re.compile(
+    r"(?<!\w)(?:guna|gune|gunaa|times|multiplied by|divide|divided by|"
+    r"plus|minus|jod|ghata|गुना|गुणा|गुने|गुणे|बार|जोड़|जोड|घटा)(?!\w)"
 )
 
 
 def _math_expression(message: str) -> str:
-    text = str(message or "").strip().casefold()
-    if not text or len(text) > 160:
+    text = str(message or "").strip().casefold().translate(_DEVANAGARI_DIGITS)
+    if not text or len(text) > 180:
         return ""
 
-    # Explicit percentage questions: "15% of 200" / "15 percent of 200".
+    number = r"(-?\d+(?:\.\d+)?)"
+    multiplication_words = r"(?:guna|gune|gunaa|गुना|गुणा|गुने|गुणे|times|बार)"
+
+    # Natural Hindi/Hinglish forms: "15 ka 4 guna", "15 का 4 गुना",
+    # "15 guna 4", "15 गुना 4", and "15 ko 4 se guna".
+    patterns = (
+        rf"(?<!\w){number}\s+(?:ka|ki|ke|का|की|के)\s+{number}\s+{multiplication_words}(?!\w)",
+        rf"(?<!\w){number}\s*{multiplication_words}\s*{number}(?![\w.])",
+        rf"(?<!\w){number}\s+(?:ko|को)\s+{number}\s+(?:se|से)\s+{multiplication_words}(?!\w)",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text)
+        if match:
+            return f"({match.group(1)}*{match.group(2)})"
+
+    # Explicit percentage questions: "15% of 200", "15 percent of 200",
+    # and "200 ka 15 pratishat".
     percent = re.search(
-        r"(?<![\w.])(-?\d+(?:\.\d+)?)\s*(?:%|percent|प्रतिशत)\s*"
-        r"(?:of|ka|की|का|के)?\s*(-?\d+(?:\.\d+)?)(?![\w.])",
+        rf"(?<![\w.]){number}\s*(?:%|percent|प्रतिशत)\s*(?:of|ka|की|का|के)?\s*{number}(?![\w.])",
         text,
     )
     if percent:
         rate, base = percent.groups()
         return f"({base}*{rate}/100)"
 
-    # Translate common spoken arithmetic words before checking the whole expression.
+    reverse_percent = re.search(
+        rf"(?<![\w.]){number}\s+(?:ka|की|का|के)\s+{number}\s*(?:percent|प्रतिशत)(?!\w)",
+        text,
+    )
+    if reverse_percent:
+        base, rate = reverse_percent.groups()
+        return f"({base}*{rate}/100)"
+
     text = text.replace("×", "*").replace("÷", "/")
-    text = re.sub(r"\b(?:multiplied by|times|guna)\b", "*", text)
-    text = re.sub(r"\b(?:divided by|divide)\b", "/", text)
-    text = re.sub(r"\b(?:plus|jod)\b", "+", text)
-    text = re.sub(r"\b(?:minus|ghata)\b", "-", text)
+    text = re.sub(r"(?<!\w)(?:multiplied by|times|guna|gune|gunaa|गुना|गुणा|गुने|गुणे|बार)(?!\w)", "*", text)
+    text = re.sub(r"(?<!\w)(?:divided by|divide|भाग)(?!\w)", "/", text)
+    text = re.sub(r"(?<!\w)(?:plus|jod|जोड़|जोड)(?!\w)", "+", text)
+    text = re.sub(r"(?<!\w)(?:minus|ghata|घटा)(?!\w)", "-", text)
+    text = re.sub(r"(?<!\w)(?:ka|ki|ke|का|की|के)(?!\w)", " ", text)
     text = re.sub(
-        r"\b(?:what is|calculate|calculator|solve|kitna hota hai|kitna hoga|"
-        r"jod do|ghata do|rupees?|rupaye|rs\.?)\b",
+        r"(?<!\w)(?:what is|calculate|calculator|solve|kitna hota hai|kitna hoga|"
+        r"kitna|hota hai|hoga|karo|please|कितना होता है|कितना होगा|कितना|"
+        r"होता है|होगा|करो|बताओ|निकालो)(?!\w)",
         " ",
         text,
     )
@@ -54,9 +94,31 @@ def _math_expression(message: str) -> str:
     return text
 
 
+def _is_personal_question(text: str) -> bool:
+    return any(marker in text for marker in _PERSONAL_MARKERS)
+
+
+def _is_general_knowledge_question(text: str) -> bool:
+    if _is_personal_question(text):
+        return False
+    if any(text.startswith(prefix) for prefix in _KNOWLEDGE_PREFIXES):
+        return True
+    suffixes = (
+        " kya hai", " kya hota hai", " kya hoti hai", " kya hote hain",
+        " kaun hai", " kaun tha", " kahan hai", " kab hua", " kyun",
+        " क्या है", " क्या होता है", " क्या होती है", " क्या होते हैं",
+        " कौन है", " कौन था", " कहाँ है", " कहां है", " कब हुआ", " क्यों",
+    )
+    return any(text.rstrip(" ?!.।").endswith(suffix.rstrip()) for suffix in suffixes)
+
+
 def make_plan(message: str) -> dict:
-    """Return a conservative route: calculator, knowledge, or direct chat."""
-    expression = _math_expression(message)
+    """Return a conservative route for calculation, knowledge, live data, or chat."""
+    raw = str(message or "").strip()
+    lowered = " ".join(raw.casefold().split())
+    normalized_digits = lowered.translate(_DEVANAGARI_DIGITS)
+
+    expression = _math_expression(raw)
     if expression:
         return {
             "intent": "calculation",
@@ -65,15 +127,21 @@ def make_plan(message: str) -> dict:
             "requires_confirmation": False,
         }
 
-    lowered = " ".join(str(message or "").casefold().split())
-    # Do not pretend a static local model can verify changing facts.
+    # A garbled spoken arithmetic request must not be handed to a tiny model
+    # that may invent a result or attach nonsensical units.
+    if _MATH_HINT.search(normalized_digits) and re.search(r"\d", normalized_digits):
+        return {
+            "intent": "calculation_needs_clarification",
+            "tool": "calculation_unrecognized",
+            "requires_confirmation": False,
+        }
+
     live_markers = (
-        "latest", "today's", "today’s", "breaking news",
-        "news today", "weather today", "price today", "rate today",
-        "score today", "live score", "live news", "live price",
-        "live rate", "live updates", "right now", "as of today",
-        "current president", "current prime minister", "current pm",
-        "current cm", "current chief minister", "current weather",
+        "latest", "today's", "today’s", "breaking news", "news today",
+        "weather today", "price today", "rate today", "score today",
+        "live score", "live news", "live price", "live rate", "live updates",
+        "right now", "as of today", "current president", "current prime minister",
+        "current pm", "current cm", "current chief minister", "current weather",
         "current price", "current rate", "current news", "current status",
         "current time", "current exchange rate", "current stock price",
         "aaj ka", "aaj ki", "aaj ke", "aaj kya", "abhi ka", "abhi ki",
@@ -87,15 +155,7 @@ def make_plan(message: str) -> dict:
             "requires_confirmation": False,
         }
 
-    hindi_question = any(
-        marker in lowered
-        for marker in ("क्या है", "क्या होता", "कौन है", "कौन था", "कहाँ है", "कहां है", "क्यों", "कैसे काम", "कैसे होता")
-    )
-    hinglish_question = any(
-        marker in lowered
-        for marker in (" kya hai", " kya hota", " kaun hai", " kaun tha", " kahan hai", " kyun", " kaise hota")
-    )
-    if any(lowered.startswith(prefix) for prefix in _KNOWLEDGE_PREFIXES) or hindi_question or hinglish_question:
+    if _is_general_knowledge_question(lowered):
         return {
             "intent": "general_knowledge",
             "tool": "knowledge",
