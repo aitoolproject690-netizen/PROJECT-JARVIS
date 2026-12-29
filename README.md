@@ -28,7 +28,7 @@ The backend listens only on \`127.0.0.1:8000\`; it is not exposed to your Wi-Fi 
 - Privacy-gated Wikipedia introductions for explicit general-knowledge questions; personal questions and shop messages are not sent to Wikipedia.
 - Persistent user-managed notes; ordinary user-managed notes are not automatically sent to the AI.
 - Optional connection to an OpenAI-compatible local model server.
-- Voice-first phone controls through an optional Gemini function-calling brain.
+- Voice-first phone controls through an optional Gemini function-calling brain, including flashlight on/off, media volume, Wi-Fi settings panel and Bluetooth settings.
 - WhatsApp draft hand-off, Instagram DM draft hand-off, YouTube search/open, and contact-based phone dialer hand-off.
 - Image picker preview.
 - Python standard-library backend and SQLite database; no pip packages required on Termux.
@@ -47,7 +47,9 @@ The Termux installer writes a local \`.env\` pointing to \`http://127.0.0.1:1808
 - Hindi speech accuracy depends on Android's speech recognition service and installed language packs. Garbled arithmetic speech is clarified rather than guessed.
 - Camera image picker is available, but image understanding is not yet connected to a vision model.
 - WhatsApp message drafts open in the selected chat and require the user to tap Send. Instagram opens the selected DM and copies the message for manual paste/send. JARVIS does not silently read private chats or send messages unattended.
-- Calls open the phone dialer and require the user to place the call. Having JARVIS speak to a caller over an ordinary cellular call is a separate default-dialer/telephony project.
+- Calls open the phone dialer and require the user to place the call. Ordinary SIM-call audio capture/transcription is not supported; JARVIS will not secretly record calls or promise post-call transcripts.
+- Wi-Fi and Bluetooth open Android system settings; current Android versions do not allow ordinary third-party apps to silently toggle every connectivity control.
+- Flashlight control requires Camera permission and a phone flash. Media-volume control changes one step at a time.
 - Always-on hotword and direct control of arbitrary apps/smart-home devices need further native integrations.
 
 ## Security

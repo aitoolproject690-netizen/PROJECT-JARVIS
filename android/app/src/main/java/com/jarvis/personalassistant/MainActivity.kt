@@ -8,10 +8,16 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.AlarmClock
 import android.provider.ContactsContract
+import android.provider.MediaStore
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -34,11 +40,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val microphoneRequest = 4101
     private val fileRequest = 4102
-    private var waitingForSpeechPermission = false
     private val contactsRequest = 4103
+    private val cameraRequest = 4104
+    private var waitingForSpeechPermission = false
     private var pendingContactAction: PendingContactAction? = null
+    private var pendingTorchAction: PendingTorchAction? = null
 
-    private data class PendingContactAction(val type: String, val target: String, val message: String, val callback: String)
+    private data class PendingContactAction(
+        val type: String,
+        val target: String,
+        val message: String,
+        val callback: String
+    )
+    private data class PendingTorchAction(val enabled: Boolean, val callback: String)
     private data class ContactOption(val name: String, val number: String)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,7 +86,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             override fun onReceivedError(
-                view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: android.webkit.WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) showBackendHelp()
             }
@@ -87,7 +103,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 this@MainActivity.fileCallback = filePathCallback
                 val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = fileChooserParams?.acceptTypes?.firstOrNull()?.takeIf { it.isNotBlank() } ?: "image/*"
+                    type = fileChooserParams?.acceptTypes?.firstOrNull()
+                        ?.takeIf { it.isNotBlank() } ?: "image/*"
                 }
                 return try {
                     startActivityForResult(Intent.createChooser(intent, "Choose image"), fileRequest)
@@ -149,11 +166,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         speechRecognizer?.destroy()
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
         speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { }
-            override fun onBeginningOfSpeech() { }
-            override fun onRmsChanged(rmsdB: Float) { }
-            override fun onBufferReceived(buffer: ByteArray?) { }
-            override fun onEndOfSpeech() { }
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
             override fun onError(error: Int) {
                 val message = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
@@ -171,24 +188,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!text.isNullOrBlank()) {
-                    sendSpeechResult(text)
-                } else {
-                    runOnUiThread {
-                        Toast.makeText(this@MainActivity, "Awaaz samajh nahi aayi. Dobara boliye.", Toast.LENGTH_SHORT).show()
-                    }
+                if (!text.isNullOrBlank()) sendSpeechResult(text)
+                else runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Awaaz samajh nahi aayi. Dobara boliye.", Toast.LENGTH_SHORT).show()
                 }
             }
-            override fun onPartialResults(partialResults: Bundle?) { }
-            override fun onEvent(eventType: Int, params: Bundle?) { }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-            // Android 14+ speech services may detect Hindi/English automatically.
-            // Older or unsupported services safely keep the Hindi preference above.
             if (Build.VERSION.SDK_INT >= 34) {
                 putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
                 putStringArrayListExtra(
@@ -202,10 +214,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun sendSpeechResult(text: String) {
         val safe = JSONObject.quote(text)
-        runOnUiThread { webView.evaluateJavascript("window.onJarvisSpeechResult && window.onJarvisSpeechResult($safe);", null) }
+        runOnUiThread {
+            webView.evaluateJavascript("window.onJarvisSpeechResult && window.onJarvisSpeechResult($safe);", null)
+        }
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == microphoneRequest && waitingForSpeechPermission) {
             waitingForSpeechPermission = false
@@ -226,6 +244,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             } else {
                 notifyAction(pending.callback, false, "Contacts permission nahi mili. Contact ka number bolkar dobara koshish karo.")
             }
+            return
+        }
+        if (requestCode == cameraRequest) {
+            val pending = pendingTorchAction
+            pendingTorchAction = null
+            if (pending == null) return
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                applyFlashlight(pending.enabled, pending.callback)
+            } else {
+                notifyAction(pending.callback, false, "Flashlight control ke liye Camera permission chahiye.")
+            }
         }
     }
 
@@ -234,15 +263,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val result = tts?.setLanguage(Locale("hi", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
             if (result < TextToSpeech.LANG_AVAILABLE) tts?.language = Locale.getDefault()
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) { }
+                override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) {
                     runOnUiThread {
-                        if (::webView.isInitialized) webView.evaluateJavascript("window.onJarvisSpeechFinished && window.onJarvisSpeechFinished();", null)
+                        if (::webView.isInitialized) {
+                            webView.evaluateJavascript("window.onJarvisSpeechFinished && window.onJarvisSpeechFinished();", null)
+                        }
                     }
                 }
                 override fun onError(utteranceId: String?) {
                     runOnUiThread {
-                        if (::webView.isInitialized) webView.evaluateJavascript("window.onJarvisSpeechFinished && window.onJarvisSpeechFinished();", null)
+                        if (::webView.isInitialized) {
+                            webView.evaluateJavascript("window.onJarvisSpeechFinished && window.onJarvisSpeechFinished();", null)
+                        }
                     }
                 }
             })
@@ -254,7 +287,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         @JavascriptInterface fun speak(text: String) {
             runOnUiThread {
                 val value = text.take(2500)
-                val romanHindi = Regex("(?i)\\b(haan|bhai|mujhe|mera|meri|hai|nahi|batao|kar raha|kar do)\\b").containsMatchIn(value)
+                val romanHindi = Regex("(?i)\\b(haan|bhai|mujhe|mera|meri|hai|nahi|batao|kar raha|kar do)\\b")
+                    .containsMatchIn(value)
                 val hindiScript = value.any { it in '\u0900'..'\u097F' }
                 val locale = if (hindiScript || romanHindi) Locale("hi", "IN") else Locale("en", "IN")
                 val languageResult = tts?.setLanguage(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED
@@ -302,18 +336,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun notifySpeechError(message: String) {
         val safe = JSONObject.quote(message)
         if (::webView.isInitialized) {
-            webView.evaluateJavascript("window.onJarvisSpeechError && window.onJarvisSpeechError(${safe});", null)
+            webView.evaluateJavascript("window.onJarvisSpeechError && window.onJarvisSpeechError($safe);", null)
         }
     }
 
     private fun notifyAction(callback: String, success: Boolean, message: String) {
         val callbackExpression = JSONObject.quote(callback)
         val safe = JSONObject.quote(message)
-        webView.evaluateJavascript("window[${callbackExpression}] && window[${callbackExpression}](${success}, ${safe});", null)
+        webView.evaluateJavascript(
+            "window[$callbackExpression] && window[$callbackExpression]($success, $safe);",
+            null
+        )
     }
 
     private fun executeDeviceAction(action: String, argsJson: String, callback: String) {
-        val args = try { JSONObject(argsJson) } catch (_: Exception) {
+        val args = try {
+            JSONObject(argsJson)
+        } catch (_: Exception) {
             notifyAction(callback, false, "Action details samajh nahi aaye.")
             return
         }
@@ -323,12 +362,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val query = args.optString("query").trim()
                 if (query.isBlank()) notifyAction(callback, false, "YouTube par kya chalana hai?")
                 else try {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(query)}"))
+                    val intent = Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(query)}")
+                    )
                     if (packageManager.getLaunchIntentForPackage("com.google.android.youtube") != null) {
                         intent.setPackage("com.google.android.youtube")
                     }
                     startActivity(intent)
-                    notifyAction(callback, true, "YouTube search khol diya. Video chun lo.")
+                    notifyAction(callback, true, "YouTube search khol diya. Video select kar lo.")
                 } catch (_: ActivityNotFoundException) {
                     notifyAction(callback, false, "YouTube khol nahi paaya.")
                 }
@@ -336,8 +378,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "send_whatsapp_message" -> {
                 val contact = args.optString("contact_name").trim()
                 val message = args.optString("message").trim()
-                if (contact.isBlank() || message.isBlank()) notifyAction(callback, false, "Contact aur message dono chahiye.")
-                else requestContactAction(PendingContactAction("whatsapp", contact, message, callback))
+                if (contact.isBlank() || message.isBlank()) {
+                    notifyAction(callback, false, "Contact aur message dono chahiye.")
+                } else {
+                    requestContactAction(PendingContactAction("whatsapp", contact, message, callback))
+                }
             }
             "send_instagram_message" -> {
                 val username = args.optString("username").trim().removePrefix("@")
@@ -349,33 +394,39 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (target.isBlank()) notifyAction(callback, false, "Kise call karna hai?")
                 else if (target.any { it.isDigit() } && target.all { it.isDigit() || it == '+' || it == ' ' || it == '-' }) {
                     openDialer(target, callback)
-                } else requestContactAction(PendingContactAction("call", target, "", callback))
+                } else {
+                    requestContactAction(PendingContactAction("call", target, "", callback))
+                }
             }
+            "set_flashlight" -> setFlashlight(args.optBoolean("enabled", false), callback)
+            "adjust_volume" -> adjustVolume(args.optString("direction"), callback)
+            "open_system_panel" -> openSystemPanel(args.optString("panel"), callback)
             else -> notifyAction(callback, false, "Ye action allowed nahi hai.")
         }
     }
 
     private fun openApp(app: String, callback: String) {
-        val packageName = when (app.lowercase()) {
-            "youtube" -> "com.google.android.youtube"
-            "whatsapp" -> "com.whatsapp"
-            "instagram" -> "com.instagram.android"
-            "phone" -> null
-            else -> {
-                notifyAction(callback, false, "Ye app allowed list mein nahi hai.")
-                return
-            }
+        val key = app.lowercase()
+        val intent: Intent? = when (key) {
+            "phone" -> Intent(Intent.ACTION_DIAL)
+            "settings" -> Intent(Settings.ACTION_SETTINGS)
+            "camera" -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+            "clock" -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
+            "calculator" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALCULATOR)
+            "youtube" -> packageManager.getLaunchIntentForPackage("com.google.android.youtube")
+            "whatsapp" -> packageManager.getLaunchIntentForPackage("com.whatsapp")
+            "instagram" -> packageManager.getLaunchIntentForPackage("com.instagram.android")
+            "chrome" -> packageManager.getLaunchIntentForPackage("com.android.chrome")
+            "maps" -> packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
+            "messages" -> packageManager.getLaunchIntentForPackage("com.google.android.apps.messaging")
+            else -> null
+        }
+        if (intent == null) {
+            notifyAction(callback, false, "Ye supported app phone par installed nahi mili.")
+            return
         }
         try {
-            if (app.equals("phone", ignoreCase = true)) startActivity(Intent(Intent.ACTION_DIAL))
-            else {
-                val launch = packageManager.getLaunchIntentForPackage(packageName!!)
-                if (launch == null) {
-                    notifyAction(callback, false, "Ye app phone par installed nahi mil rahi.")
-                    return
-                }
-                startActivity(launch)
-            }
+            startActivity(intent)
             notifyAction(callback, true, "App khul gayi.")
         } catch (_: ActivityNotFoundException) {
             notifyAction(callback, false, "App khol nahi paaya.")
@@ -399,7 +450,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun openWhatsApp(number: String, message: String, callback: String) {
         val digits = number.filter { it.isDigit() }
         val international = when {
-            digits.length == 10 -> "91" + digits
+            digits.length == 10 -> "91$digits"
+            digits.length == 11 && digits.startsWith("0") -> "91${digits.drop(1)}"
             digits.length == 12 && digits.startsWith("91") -> digits
             else -> ""
         }
@@ -407,10 +459,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             notifyAction(callback, false, "WhatsApp ke liye contact mein 10 digit Indian mobile number chahiye.")
             return
         }
-        val uri = Uri.parse("https://wa.me/${international}?text=${Uri.encode(message)}")
+        val uri = Uri.parse("https://wa.me/$international?text=${Uri.encode(message.take(1200))}")
         try {
             val intent = Intent(Intent.ACTION_VIEW, uri)
-            if (packageManager.getLaunchIntentForPackage("com.whatsapp") != null) intent.setPackage("com.whatsapp")
+            if (packageManager.getLaunchIntentForPackage("com.whatsapp") != null) {
+                intent.setPackage("com.whatsapp")
+            }
             startActivity(intent)
             notifyAction(callback, true, "WhatsApp chat khul gayi. Message check karke Send dabana; abhi bheja nahi hai.")
         } catch (_: ActivityNotFoundException) {
@@ -426,7 +480,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("JARVIS message", message.take(1200)))
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ig.me/m/${username}")))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ig.me/m/$username")))
             notifyAction(callback, true, "Instagram chat khol di aur message copy kar diya. Chat mein paste karke Send dabana.")
         } catch (_: ActivityNotFoundException) {
             notifyAction(callback, false, "Instagram chat link nahi khul paaya.")
@@ -453,7 +507,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ContactsContract.CommonDataKinds.Phone.NUMBER
         )
         contentResolver.query(
-            filterUri, projection, null, null,
+            filterUri,
+            projection,
+            null,
+            null,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
         )?.use { cursor ->
             val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
@@ -468,7 +525,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun performContactAction(pending: PendingContactAction) {
-        val contacts = try { searchContacts(pending.target) } catch (_: SecurityException) { emptyList() }
+        val contacts = try {
+            searchContacts(pending.target)
+        } catch (_: SecurityException) {
+            emptyList()
+        }
         if (contacts.isEmpty()) {
             notifyAction(pending.callback, false, "Contact nahi mila. Saved naam ya mobile number dobara bolo.")
             return
@@ -478,14 +539,94 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (pending.type == "whatsapp") openWhatsApp(selected.number, pending.message, pending.callback)
             else openDialer(selected.number, pending.callback)
         }
-        if (contacts.size == 1) choose(0)
-        else {
+        if (contacts.size == 1) {
+            choose(0)
+        } else {
             val labels = contacts.map { "${it.name} · ${it.number}" }.toTypedArray()
             AlertDialog.Builder(this)
                 .setTitle("Kaunsa contact?")
                 .setItems(labels) { _, which -> choose(which) }
-                .setOnCancelListener { notifyAction(pending.callback, false, "Contact selection cancel kar di.") }
+                .setOnCancelListener {
+                    notifyAction(pending.callback, false, "Contact selection cancel kar di.")
+                }
                 .show()
+        }
+    }
+
+    private fun setFlashlight(enabled: Boolean, callback: String) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            pendingTorchAction = PendingTorchAction(enabled, callback)
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), cameraRequest)
+            return
+        }
+        applyFlashlight(enabled, callback)
+    }
+
+    private fun applyFlashlight(enabled: Boolean, callback: String) {
+        try {
+            val manager = getSystemService(CAMERA_SERVICE) as CameraManager
+            val cameraId = manager.cameraIdList.firstOrNull { id ->
+                manager.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+            if (cameraId == null) {
+                notifyAction(callback, false, "Is phone mein flashlight hardware nahi mila.")
+                return
+            }
+            manager.setTorchMode(cameraId, enabled)
+            notifyAction(callback, true, if (enabled) "Flashlight on ho gayi." else "Flashlight off ho gayi.")
+        } catch (_: SecurityException) {
+            notifyAction(callback, false, "Camera permission nahi mili.")
+        } catch (_: Exception) {
+            notifyAction(callback, false, "Flashlight abhi control nahi ho paayi. Camera use ho raha ho sakta hai.")
+        }
+    }
+
+    private fun adjustVolume(direction: String, callback: String) {
+        val adjustment = when (direction.lowercase()) {
+            "up" -> AudioManager.ADJUST_RAISE
+            "down" -> AudioManager.ADJUST_LOWER
+            else -> {
+                notifyAction(callback, false, "Volume up ya down bolo.")
+                return
+            }
+        }
+        try {
+            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, adjustment, AudioManager.FLAG_SHOW_UI)
+            notifyAction(callback, true, if (direction == "up") "Media volume badh gaya." else "Media volume kam ho gaya.")
+        } catch (_: Exception) {
+            notifyAction(callback, false, "Volume control nahi ho paaya.")
+        }
+    }
+
+    private fun openSystemPanel(panel: String, callback: String) {
+        val action = when (panel.lowercase()) {
+            "wifi" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                Settings.Panel.ACTION_WIFI
+            } else {
+                Settings.ACTION_WIFI_SETTINGS
+            }
+            "bluetooth" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                Settings.ACTION_BLUETOOTH_SETTINGS
+            } else {
+                Settings.ACTION_BLUETOOTH_SETTINGS
+            }
+            else -> {
+                notifyAction(callback, false, "Wi-Fi ya Bluetooth panel bolo.")
+                return
+            }
+        }
+        try {
+            startActivity(Intent(action))
+            notifyAction(
+                callback,
+                true,
+                if (panel == "wifi") "Wi-Fi settings khul gayi. Toggle tum yahin kar sakte ho."
+                else "Bluetooth settings khul gayi. Toggle tum yahin kar sakte ho."
+            )
+        } catch (_: ActivityNotFoundException) {
+            notifyAction(callback, false, "Android settings panel nahi khul paaya.")
         }
     }
 

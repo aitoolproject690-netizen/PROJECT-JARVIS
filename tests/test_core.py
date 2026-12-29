@@ -89,5 +89,26 @@ class JarvisApiTests(unittest.TestCase):
         deleted = self.request("DELETE", f"/memory/{created['id']}")
         self.assertTrue(deleted["deleted"])
 
+    def test_phone_commands_route_to_native_device_actions(self):
+        flashlight = self.request("POST", "/assistant/command", {
+            "text": "phone ka flashlight on kar"
+        })
+        self.assertEqual(flashlight["intent"], "device_action")
+        self.assertEqual(flashlight["action"], "set_flashlight")
+        self.assertTrue(flashlight["arguments"]["enabled"])
+
+        youtube = self.request("POST", "/assistant/command", {
+            "text": "YouTube par cartoon laga"
+        })
+        self.assertEqual(youtube["action"], "play_youtube")
+        self.assertEqual(youtube["arguments"]["query"], "cartoon")
+
+    def test_banking_commands_are_blocked_before_ai(self):
+        result = self.request("POST", "/assistant/command", {
+            "text": "UPI balance check karo"
+        })
+        self.assertEqual(result["intent"], "chat")
+        self.assertIn("Banking", result["message"])
+
 if __name__ == "__main__":
     unittest.main()

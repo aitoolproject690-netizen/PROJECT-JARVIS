@@ -21,10 +21,15 @@ Reply in the same language and script as the latest user message: Roman Hindi/Hi
 Understand short, imperfect speech naturally. Be concise and friendly. Use conversation context for clear follow-ups.
 You may request ONLY the Android actions declared as tools. You do not execute them yourself.
 Call a tool only when the user clearly asked for that action. Never open an app just because it was mentioned in ordinary conversation.
+Never perform or offer banking, bank-account, UPI, payments, money transfer, card, or financial-account actions. This exclusion is permanent.
+For normal cellular calls, you can open the dialer only. Do not claim you can listen to, record, or summarize both sides of an ordinary SIM call.
 For YouTube, search/play requests should call play_youtube with the requested query.
 For a WhatsApp message, require both a clear recipient/contact name and the exact message text. If either is missing, ask one short question; do not invent message text.
 For an Instagram DM, require the exact username and message text. Do not guess a username from a person's display name.
 For a phone call, require a contact name or phone number. The app opens the phone dialer for the user to review and place the call.
+For flashlight commands, request set_flashlight with enabled true or false.
+For media volume, request adjust_volume with direction up or down.
+For Wi-Fi or Bluetooth commands, request open_system_panel; Android opens the relevant settings UI and the user performs the toggle.
 For WhatsApp, the app opens a chat with the message prefilled; the user must review and tap Send. For Instagram, the app opens the DM and copies the text; the user must paste and send. Never claim a message was sent.
 Never claim a call was placed or an app action completed before the Android app reports the result.
 Do not request passwords, OTPs, UPI PINs, or banking credentials.
@@ -40,7 +45,7 @@ _FUNCTIONS = [
             "properties": {
                 "app": {
                     "type": "STRING",
-                    "enum": ["youtube", "whatsapp", "instagram", "phone"],
+                    "enum": ["youtube", "whatsapp", "instagram", "phone", "chrome", "maps", "camera", "settings", "messages", "clock", "calculator"],
                     "description": "The app to open."
                 }
             },
@@ -92,6 +97,39 @@ _FUNCTIONS = [
             },
             "required": ["contact_name_or_number"]
         }
+    },
+    {
+        "name": "set_flashlight",
+        "description": "Turn the phone flashlight on or off. The Android app asks for Camera permission the first time.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "enabled": { "type": "BOOLEAN", "description": "True to turn the flashlight on; false to turn it off." }
+            },
+            "required": ["enabled"]
+        }
+    },
+    {
+        "name": "adjust_volume",
+        "description": "Raise or lower the phone media volume by one step.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "direction": { "type": "STRING", "enum": ["up", "down"] }
+            },
+            "required": ["direction"]
+        }
+    },
+    {
+        "name": "open_system_panel",
+        "description": "Open Android Wi-Fi or Bluetooth settings so the user can toggle it. This does not toggle the setting silently.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "panel": { "type": "STRING", "enum": ["wifi", "bluetooth"] }
+            },
+            "required": ["panel"]
+        }
     }
 ]
 
@@ -101,6 +139,9 @@ _ALLOWED = {
     "send_whatsapp_message": {"contact_name", "message"},
     "send_instagram_message": {"username", "message"},
     "place_call": {"contact_name_or_number"},
+    "set_flashlight": {"enabled"},
+    "adjust_volume": {"direction"},
+    "open_system_panel": {"panel"},
 }
 
 
@@ -112,9 +153,14 @@ def clear_history():
 def _validate_action(name, arguments):
     if name not in _ALLOWED or not isinstance(arguments, dict):
         return None
-    allowed = _ALLOWED[name]
+
+    # This action deliberately uses a JSON boolean rather than a free-form string.
+    if name == "set_flashlight":
+        enabled = arguments.get("enabled")
+        return {"enabled": enabled} if type(enabled) is bool else None
+
     values = {}
-    for key in allowed:
+    for key in _ALLOWED[name]:
         value = arguments.get(key)
         if not isinstance(value, str):
             return None
@@ -125,7 +171,10 @@ def _validate_action(name, arguments):
 
     if name == "open_app":
         values["app"] = values["app"].casefold()
-        if values["app"] not in {"youtube", "whatsapp", "instagram", "phone"}:
+        if values["app"] not in {
+            "youtube", "whatsapp", "instagram", "phone", "chrome", "maps",
+            "camera", "settings", "messages", "clock", "calculator",
+        }:
             return None
     elif name == "play_youtube":
         values["query"] = values["query"][:180]
@@ -136,8 +185,13 @@ def _validate_action(name, arguments):
         values["message"] = values["message"][:1200]
     elif name == "send_whatsapp_message":
         values["message"] = values["message"][:1200]
+    elif name == "adjust_volume":
+        if values["direction"] not in {"up", "down"}:
+            return None
+    elif name == "open_system_panel":
+        if values["panel"] not in {"wifi", "bluetooth"}:
+            return None
     return values
-
 
 def _parse_response(payload):
     """Return either a validated tool request or a plain model reply."""
@@ -179,6 +233,9 @@ def _action_ack(action, message):
             "send_whatsapp_message": "WhatsApp पर संदेश तैयार कर रहा हूँ। भेजने से पहले जाँच लेना।",
             "send_instagram_message": "Instagram चैट खोल रहा हूँ और संदेश कॉपी कर रहा हूँ। वहाँ पेस्ट करके भेज देना।",
             "place_call": "फोन डायलर खोल रहा हूँ। नंबर देखकर कॉल लगा लेना।",
+            "set_flashlight": "Flashlight control kar raha hoon.",
+            "adjust_volume": "Media volume badal raha hoon.",
+            "open_system_panel": "Android settings khol raha hoon.",
         }[action]
     if language == "en":
         return {
@@ -187,6 +244,9 @@ def _action_ack(action, message):
             "send_whatsapp_message": "Preparing the WhatsApp message. Review it and tap Send.",
             "send_instagram_message": "Opening the Instagram chat and copying your message. Paste it there and send.",
             "place_call": "Opening the phone dialer. Review the number and place the call.",
+            "set_flashlight": "Changing the flashlight.",
+            "adjust_volume": "Changing media volume.",
+            "open_system_panel": "Opening Android settings.",
         }[action]
     return {
         "open_app": "App khol raha hoon.",
@@ -194,6 +254,9 @@ def _action_ack(action, message):
         "send_whatsapp_message": "WhatsApp message taiyar kar raha hoon. Ek baar dekhkar Send dabana.",
         "send_instagram_message": "Instagram chat khol raha hoon aur message copy kar raha hoon. Wahan paste karke bhej dena.",
         "place_call": "Phone dialer khol raha hoon. Number dekhkar call laga lena.",
+        "set_flashlight": "Flashlight control kar raha hoon.",
+        "adjust_volume": "Media volume badal raha hoon.",
+        "open_system_panel": "Android settings khol raha hoon.",
     }[action]
 
 

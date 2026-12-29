@@ -10,6 +10,11 @@ class DeviceCommandTests(unittest.TestCase):
         self.assertEqual(result["action"], "open_app")
         self.assertEqual(result["arguments"], {"app": "youtube"})
 
+    def test_open_whatsapp_with_app_khol_wording(self):
+        result = detect_device_command("watsapp app khol")
+        self.assertEqual(result["action"], "open_app")
+        self.assertEqual(result["arguments"], {"app": "whatsapp"})
+
     def test_open_whatsapp_in_hindi(self):
         result = detect_device_command("व्हाट्सऐप खोलो")
         self.assertEqual(result["action"], "open_app")
@@ -24,6 +29,49 @@ class DeviceCommandTests(unittest.TestCase):
         result = detect_device_command("YouTube par CarryMinati search karo")
         self.assertEqual(result["action"], "play_youtube")
         self.assertEqual(result["arguments"]["query"], "carryminati")
+
+    def test_search_youtube_cartoon_laga(self):
+        result = detect_device_command("YouTube par cartoon laga")
+        self.assertEqual(result["action"], "play_youtube")
+        self.assertEqual(result["arguments"]["query"], "cartoon")
+
+    def test_flashlight_on_and_off(self):
+        on = detect_device_command("phone ka flashlight on kar")
+        off = detect_device_command("torch band kar do")
+        self.assertEqual(on["action"], "set_flashlight")
+        self.assertTrue(on["arguments"]["enabled"])
+        self.assertFalse(off["arguments"]["enabled"])
+
+    def test_volume_controls(self):
+        up = detect_device_command("volume badha do")
+        down = detect_device_command("awaaz kam karo")
+        self.assertEqual(up["arguments"], {"direction": "up"})
+        self.assertEqual(down["arguments"], {"direction": "down"})
+
+    def test_wifi_and_bluetooth_open_system_settings(self):
+        wifi = detect_device_command("wifi on kar")
+        bluetooth = detect_device_command("bluetooth off karo")
+        self.assertEqual(wifi["action"], "open_system_panel")
+        self.assertEqual(wifi["arguments"], {"panel": "wifi"})
+        self.assertEqual(bluetooth["arguments"], {"panel": "bluetooth"})
+
+    def test_banking_actions_are_blocked(self):
+        for command in (
+            "bank app kholo",
+            "UPI balance check karo",
+            "Google Pay se payment bhejo",
+            "PhonePe open karo",
+        ):
+            result = detect_device_command(command)
+            self.assertEqual(result["intent"], "chat")
+            self.assertIn("Banking", result["message"])
+
+    def test_cellular_call_recording_summary_is_not_promised(self):
+        result = detect_device_command(
+            "call kar aur baad mein batana kya bola"
+        )
+        self.assertEqual(result["intent"], "chat")
+        self.assertIn("record", result["message"])
 
     def test_do_not_open_app_when_mentioned_in_chat(self):
         self.assertIsNone(detect_device_command("Mujhe YouTube pasand hai"))
