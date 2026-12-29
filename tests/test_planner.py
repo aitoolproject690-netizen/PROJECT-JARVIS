@@ -22,6 +22,7 @@ class PlannerTests(unittest.TestCase):
             "Aaj dukan main acha nahi laga",
             "Aaj dukaan mein mann nahi laga",
             "Shop pe mood kharab hai",
+            "I felt disappointed at my shop today",
             "आज दुकान में अच्छा नहीं लगा",
             "आज दुकान पर मन नहीं लगा",
         )
@@ -33,10 +34,16 @@ class PlannerTests(unittest.TestCase):
         phrases = (
             "Mera man thoda pareshan hai",
             "Mujhe bahut tension ho rahi hai",
+            "Mera mood off hai",
             "I feel sad today",
+            "I'm feeling anxious today",
+            "I am worried about everything",
+            "I've been feeling lonely",
+            "I don't feel okay",
             "मेरा मन थोड़ा परेशान है",
             "मुझे बहुत तनाव हो रहा है",
             "आज मैं उदास हूँ",
+            "मेरा दिल बहुत बेचैन है",
         )
         for phrase in phrases:
             with self.subTest(phrase=phrase):
