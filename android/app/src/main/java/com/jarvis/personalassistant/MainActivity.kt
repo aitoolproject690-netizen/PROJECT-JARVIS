@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -144,11 +145,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onBufferReceived(buffer: ByteArray?) { }
             override fun onEndOfSpeech() { }
             override fun onError(error: Int) {
-                sendSpeechResult("Speech error $error. Check microphone and speech service.")
+                val message = when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                        "Awaaz saaf samajh nahi aayi. Dobara boliye."
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                        "Microphone permission allow karein."
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                        "Voice service ke liye internet connection check karein."
+                    else -> "Voice input fail hua. Dobara koshish karein."
+                }
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+                }
             }
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!text.isNullOrBlank()) sendSpeechResult(text)
+                if (!text.isNullOrBlank()) {
+                    sendSpeechResult(text)
+                } else {
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "Awaaz samajh nahi aayi. Dobara boliye.", Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
             override fun onPartialResults(partialResults: Bundle?) { }
             override fun onEvent(eventType: Int, params: Bundle?) { }
@@ -158,6 +176,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            // Android 14+ speech services may detect Hindi/English automatically.
+            // Older or unsupported services safely keep the Hindi preference above.
+            if (Build.VERSION.SDK_INT >= 34) {
+                putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                putStringArrayListExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES,
+                    arrayListOf("hi-IN", "en-IN")
+                )
+            }
         }
         speechRecognizer?.startListening(intent)
     }
