@@ -33,7 +33,7 @@ jobs:
       - name: Install Android SDK platform and build tools
         shell: bash
         run: |
-          yes | "$ANDROID_SDK_MANAGER" --licenses >/dev/null
+          yes | "$ANDROID_SDK_MANAGER" --licenses >/dev/null || true
           "$ANDROID_SDK_MANAGER" "platforms;android-35" "build-tools;35.0.0"
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
