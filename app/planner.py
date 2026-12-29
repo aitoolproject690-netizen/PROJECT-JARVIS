@@ -130,10 +130,11 @@ def _is_general_emotional_distress(message: str) -> bool:
     """Recognize first-person distress without assuming its cause."""
     distress_markers = (
         "pareshan", "tension", "dukhi", "udaas", "udas", "ghabra",
-        "mann kharab", "man kharab", "mood off", "mood kharab",
-        "dil udaas", "rona aa", "akela lag", "thak gaya", "thak gayi",
-        "परेशान", "तनाव", "दुखी", "उदास", "घबर", "मन खराब",
-        "मूड खराब", "अकेला लग", "अकेली लग", "रोने का मन",
+        "sad", "upset", "anxious", "worried", "mann kharab", "man kharab",
+        "mood off", "mood kharab", "dil udaas", "rona aa", "akela lag",
+        "thak gaya", "thak gayi",
+        "परेशान", "तनाव", "दुखी", "उदास", "घबर", "बेचैन", "चिंता",
+        "मन खराब", "मूड खराब", "अकेला लग", "अकेली लग", "रोने का मन",
     )
     personal_state_markers = (
         "main ", "mai ", "mujhe ", "mera ", "meri ", "man ", "mann ",
