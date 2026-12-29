@@ -137,9 +137,9 @@ def chat(message: str) -> str:
     # Route clear requests to deterministic tools before calling the small local model.
     plan = make_plan(message)
     if plan["tool"] == "live_search_unavailable":
-        if re.search(r"[\\u0900-\\u097f]", message):
+        if re.search(r"[\u0900-\u097f]", message):
             return "इस सवाल के लिए ताज़ा इंटरनेट जानकारी चाहिए। JARVIS में अभी सत्यापित लाइव-सर्च जुड़ा नहीं है, इसलिए मैं अंदाज़ा नहीं लगाऊँगा।"
-        if re.search(r"\\b(?:latest|current|today|news|live|right now)\\b", message.casefold()):
+        if re.search(r"\b(?:latest|current|today|news|live|right now)\b", message.casefold()):
             return "This needs live information. Verified live search is not connected to JARVIS yet, so I won't guess."
         return "Is sawaal ke liye live internet jankari chahiye. JARVIS mein abhi verified live search nahi juda, isliye main andaaza nahi lagaunga."
 
