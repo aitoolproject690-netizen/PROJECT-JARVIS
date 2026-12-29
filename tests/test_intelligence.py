@@ -9,6 +9,11 @@ class KnowledgePrivacyTests(unittest.TestCase):
         self.assertEqual(_safe_query("What is photosynthesis?"), "What is photosynthesis?")
         self.assertEqual(_safe_query("प्रकाश संश्लेषण क्या है?"), "प्रकाश संश्लेषण क्या है?")
 
+    def test_general_questions_are_not_blocked_by_incidental_words(self):
+        self.assertEqual(_safe_query("Tell me about photosynthesis"), "Tell me about photosynthesis")
+        self.assertEqual(_safe_query("What is a bank?"), "What is a bank?")
+        self.assertEqual(_safe_query("What is a telephone?"), "What is a telephone?")
+
     def test_normal_chat_is_not_sent_to_public_knowledge_source(self):
         self.assertEqual(_safe_query("Aaj dukan mein grahak kam hain"), "")
         self.assertEqual(_safe_query("Hello Jarvis, kaise ho?"), "")
