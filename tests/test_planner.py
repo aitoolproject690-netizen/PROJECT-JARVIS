@@ -22,6 +22,9 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(plan["tool"], "live_search_unavailable")
         self.assertEqual(make_plan("Aaj ka weather batao")["tool"], "live_search_unavailable")
 
+    def test_scientific_electric_current_is_not_mistaken_for_live_data(self):
+        self.assertEqual(make_plan("What is electric current?")["tool"], "knowledge")
+
     def test_personal_shop_message_stays_local_chat(self):
         self.assertEqual(make_plan("Aaj dukan mein grahak kam hain")["tool"], "local_model")
 
