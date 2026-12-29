@@ -1,0 +1,1 @@
+The Android application module is built by the GitHub Actions workflow in .github/workflows/android-apk.yml.
