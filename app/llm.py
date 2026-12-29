@@ -140,12 +140,35 @@ def _should_include_saved_facts(message: str) -> bool:
     return any(marker in text for marker in markers)
 
 
+def _reply_language(message: str) -> str:
+    """Choose a response language from the latest message, not older chat history."""
+    if re.search(r"[\u0900-\u097f]", message):
+        return "hindi"
+
+    lowered = " ".join(message.casefold().split())
+    hinglish_markers = (
+        "mujhe", "mera", "meri", "main", "mai", "mann", "man",
+        "pareshan", "pareshani", "udaas", "udas", "dukhi", "ghabra",
+        "akela", "thak gaya", "thak gayi", "kya hua", "nahi",
+    )
+    if any(re.search(rf"(?<![a-z]){re.escape(marker)}(?![a-z])", lowered)
+           for marker in hinglish_markers):
+        return "hinglish"
+    return "english"
+
+
 def _shop_feeling_response(message: str) -> str:
     """Respond empathetically to a bad day at the shop without guessing why."""
-    if re.search(r"[\u0900-\u097f]", message):
+    language = _reply_language(message)
+    if language == "hindi":
         return (
             "क्या हुआ भाई? आज दुकान पर ग्राहक कम आए, बिक्री कम रही, "
             "या किसी और बात से मन खराब हुआ? बताओ, मैं सुन रहा हूँ।"
+        )
+    if language == "english":
+        return (
+            "I'm sorry it was a difficult day at your shop. Was it slow customer traffic, "
+            "lower sales, or something else? I'm here to listen."
         )
     return (
         "Kya hua bhai? Aaj dukaan par grahak kam aaye, bikri kam rahi, "
@@ -154,9 +177,12 @@ def _shop_feeling_response(message: str) -> str:
 
 
 def _general_feeling_response(message: str) -> str:
-    """Acknowledge personal distress without guessing its cause or linking it to work."""
-    if re.search(r"[\u0900-\u097f]", message):
-        return "क्या हुआ भाई? किस बात से परेशान हो? आराम से बताओ, मैं सुन रहा हूँ।"
+    """Acknowledge distress without guessing its cause; reply in the user's language."""
+    language = _reply_language(message)
+    if language == "hindi":
+        return "क्या हुआ भाई? किस बात से मन परेशान है? आराम से बताओ, मैं सुन रहा हूँ।"
+    if language == "english":
+        return "I'm sorry you're feeling this way. What's been going on? I'm here to listen."
     return "Kya hua bhai? Kis baat se pareshan ho? Aaram se batao, main sun raha hoon."
 
 
