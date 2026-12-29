@@ -13,6 +13,8 @@ class KnowledgePrivacyTests(unittest.TestCase):
         self.assertEqual(_safe_query("Tell me about photosynthesis"), "Tell me about photosynthesis")
         self.assertEqual(_safe_query("What is a bank?"), "What is a bank?")
         self.assertEqual(_safe_query("What is a telephone?"), "What is a telephone?")
+        self.assertEqual(_safe_query("Photosynthesis kya hota hai?"), "Photosynthesis kya hota hai?")
+        self.assertEqual(_safe_query("प्रकाश संश्लेषण क्या होता है?"), "प्रकाश संश्लेषण क्या होता है?")
 
     def test_normal_chat_is_not_sent_to_public_knowledge_source(self):
         self.assertEqual(_safe_query("Aaj dukan mein grahak kam hain"), "")
