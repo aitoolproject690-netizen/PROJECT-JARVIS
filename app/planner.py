@@ -66,6 +66,21 @@ def make_plan(message: str) -> dict:
         }
 
     lowered = " ".join(str(message or "").casefold().split())
+    # Do not pretend a static local model can verify changing facts.
+    live_markers = (
+        "latest", "current", "today's", "today’s", "breaking news",
+        "news today", "live score", "right now", "as of today",
+        "aaj ka", "aaj ki", "aaj ke", "aaj kya", "abhi ka", "abhi ki",
+        "is waqt", "ताज़ा", "ताजा", "वर्तमान", "आज का", "आज की",
+        "आज के", "आज क्या", "अभी का", "अभी की", "इस वक्त", "लाइव",
+    )
+    if any(marker in lowered for marker in live_markers):
+        return {
+            "intent": "current_information",
+            "tool": "live_search_unavailable",
+            "requires_confirmation": False,
+        }
+
     hindi_question = any(
         marker in lowered
         for marker in ("क्या है", "क्या होता", "कौन है", "कौन था", "कहाँ है", "कहां है", "क्यों", "कैसे काम", "कैसे होता")
