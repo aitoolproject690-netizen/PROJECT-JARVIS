@@ -113,26 +113,38 @@ class ConversationContextTests(unittest.TestCase):
         self.assertIn("main sun raha hoon", answer)
         self.assertNotIn("प्रभावित", answer)
 
-    def test_general_emotional_distress_gets_cause_neutral_support_without_model(self):
-        phrases = (
-            "Mera man thoda pareshan hai",
-            "Mujhe bahut tension ho rahi hai",
-            "I feel sad today",
+    def test_general_emotional_distress_gets_language_matched_support_without_model(self):
+        cases = (
+            ("Mera man thoda pareshan hai", "Kya hua bhai?"),
+            ("Mujhe bahut tension ho rahi hai", "Kya hua bhai?"),
+            ("I feel sad today", "I'm sorry you're feeling this way."),
+            ("I'm feeling anxious today", "I'm sorry you're feeling this way."),
+            ("I am worried about everything", "I'm sorry you're feeling this way."),
+            ("I've been feeling lonely", "I'm sorry you're feeling this way."),
         )
         with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
-            for phrase in phrases:
+            for phrase, expected in cases:
                 with self.subTest(phrase=phrase):
                     answer = llm.chat(phrase)
-                    self.assertIn("Kya hua bhai?", answer)
-                    self.assertIn("Kis baat se pareshan ho?", answer)
+                    self.assertIn(expected, answer)
                     self.assertNotIn("dukaan", answer.casefold())
+                    if phrase.startswith(("I ", "I'm", "I've")):
+                        self.assertNotIn("bhai", answer.casefold())
+                        self.assertNotIn("pareshan", answer.casefold())
 
     def test_devanagari_general_emotional_distress_gets_hindi_support(self):
         with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
             answer = llm.chat("मेरा मन थोड़ा परेशान है")
         self.assertIn("क्या हुआ भाई?", answer)
-        self.assertIn("किस बात से परेशान हो?", answer)
+        self.assertIn("मन परेशान है", answer)
         self.assertNotIn("दुकान", answer)
+
+    def test_english_shop_feeling_gets_english_support_without_model(self):
+        with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
+            answer = llm.chat("I felt disappointed at my shop today")
+        self.assertIn("difficult day at your shop", answer)
+        self.assertIn("I'm here to listen", answer)
+        self.assertNotIn("Kya hua bhai", answer)
 
     def test_devanagari_bad_shop_day_gets_devanagari_reply(self):
         with patch.object(llm, "urlopen", side_effect=AssertionError("model should not be called")):
