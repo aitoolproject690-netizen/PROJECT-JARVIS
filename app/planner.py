@@ -111,6 +111,21 @@ def _is_shop_customer_low(text: str) -> bool:
     return "kaam" in text and any(marker in text for marker in shop_markers)
 
 
+def _is_shop_feeling(message: str) -> bool:
+    """Recognize a user expressing disappointment or low mood about their shop."""
+    shop_markers = ("dukaan", "dukan", "shop", "store", "दुकान")
+    feeling_markers = (
+        "acha nahi", "achha nahi", "accha nahi", "man nahi laga",
+        "mann nahi laga", "mood kharab", "bura laga", "pareshan",
+        "dukhi", "udaas", "अच्छा नहीं लगा", "मन नहीं लगा",
+        "मूड खराब", "बुरा लगा", "परेशान", "उदास",
+    )
+    return (
+        any(marker in message for marker in shop_markers)
+        and any(marker in message for marker in feeling_markers)
+    )
+
+
 def _is_general_knowledge_question(text: str) -> bool:
     if _is_personal_question(text):
         return False
@@ -146,6 +161,13 @@ def make_plan(message: str) -> dict:
         return {
             "intent": "calculation_needs_clarification",
             "tool": "calculation_unrecognized",
+            "requires_confirmation": False,
+        }
+
+    if _is_shop_feeling(normalized_digits):
+        return {
+            "intent": "shop_emotional_support",
+            "tool": "shop_feeling",
             "requires_confirmation": False,
         }
 

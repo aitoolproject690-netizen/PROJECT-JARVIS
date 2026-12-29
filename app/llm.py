@@ -140,6 +140,19 @@ def _should_include_saved_facts(message: str) -> bool:
     return any(marker in text for marker in markers)
 
 
+def _shop_feeling_response(message: str) -> str:
+    """Respond empathetically to a bad day at the shop without guessing why."""
+    if re.search(r"[\\u0900-\\u097f]", message):
+        return (
+            "क्या हुआ भाई? आज दुकान पर ग्राहक कम आए, बिक्री कम रही, "
+            "या किसी और बात से मन खराब हुआ? बताओ, मैं सुन रहा हूँ।"
+        )
+    return (
+        "Kya hua bhai? Aaj dukaan par grahak kam aaye, bikri kam rahi, "
+        "ya kisi aur baat se mann kharab hua? Bata, main sun raha hoon."
+    )
+
+
 def _shop_advice_response(message: str) -> str:
     """Give conservative, practical advice without inventing stock, prices, or sales."""
     if re.search(r"[\u0900-\u097f]", message):
@@ -277,6 +290,11 @@ def chat(message: str) -> str:
         return identity_response
 
     plan = make_plan(message)
+
+    if plan["tool"] == "shop_feeling":
+        answer = _shop_feeling_response(message)
+        _remember(message, answer)
+        return answer
 
     if plan["tool"] == "shop_advice":
         answer = _shop_advice_response(message)

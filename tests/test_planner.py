@@ -17,6 +17,18 @@ class PlannerTests(unittest.TestCase):
     def test_devanagari_knowledge_question_is_routed_to_retrieval(self):
         self.assertEqual(make_plan("प्रकाश संश्लेषण क्या है?")["tool"], "knowledge")
 
+    def test_shop_feeling_routes_to_supportive_response(self):
+        phrases = (
+            "Aaj dukan main acha nahi laga",
+            "Aaj dukaan mein mann nahi laga",
+            "Shop pe mood kharab hai",
+            "आज दुकान में अच्छा नहीं लगा",
+            "आज दुकान पर मन नहीं लगा",
+        )
+        for phrase in phrases:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(make_plan(phrase)["tool"], "shop_feeling")
+
     def test_personal_questions_are_not_sent_to_encyclopedia(self):
         self.assertEqual(make_plan("Mera pasandida rang kya hai?")["tool"], "local_model")
         self.assertEqual(make_plan("मेरी दुकान में ग्राहक कम हैं, क्या करूँ?")["tool"], "shop_advice")
