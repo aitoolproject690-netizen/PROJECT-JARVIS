@@ -1,51 +1,88 @@
-from uuid import uuid4
-from fastapi.testclient import TestClient
-from app.main import app
+import json
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
-def unique_name():
-    return "Jarvis Test " + uuid4().hex[:10]
+import app.database as database
+from app.main import JarvisHTTPServer, JarvisHandler
 
-def test_health_and_home():
-    with TestClient(app) as client:
-        assert client.get("/health").json()["ok"] is True
-        assert client.get("/").status_code == 200
+class JarvisApiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp_dir = tempfile.TemporaryDirectory()
+        cls.original_db_path = database.DB_PATH
+        database.DB_PATH = Path(cls.temp_dir.name) / "tests.sqlite3"
+        database.init_db()
+        cls.server = JarvisHTTPServer(("127.0.0.1", 0), JarvisHandler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}"
 
-def test_ledger_write_and_balance():
-    name = unique_name()
-    with TestClient(app) as client:
-        created = client.post("/customers", json={"name": name, "village": "Test"})
-        assert created.status_code == 200
-        first = client.post("/ledger/entries", json={
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+        database.DB_PATH = cls.original_db_path
+        cls.temp_dir.cleanup()
+
+    def request(self, method, path, body=None):
+        data = None if body is None else json.dumps(body).encode()
+        req = Request(
+            self.base + path,
+            data=data,
+            method=method,
+            headers={"Content-Type": "application/json"} if body is not None else {},
+        )
+        with urlopen(req, timeout=5) as response:
+            raw = response.read()
+            content_type = response.headers.get("Content-Type", "")
+        return json.loads(raw.decode()) if "json" in content_type else raw.decode()
+
+    def test_health_and_home(self):
+        self.assertTrue(self.request("GET", "/health")["ok"])
+        self.assertIn("JARVIS", self.request("GET", "/"))
+
+    def test_ledger_credit_payment_and_balance(self):
+        name = "Test Customer Ledger"
+        self.request("POST", "/customers", {"name": name, "village": "Test"})
+        self.request("POST", "/ledger/entries", {
             "customer_name": name, "amount_rupees": "100.00",
-            "entry_type": "credit", "note": "test"
+            "entry_type": "credit", "note": "test credit"
         })
-        assert first.status_code == 200
-        second = client.post("/ledger/entries", json={
+        result = self.request("POST", "/ledger/entries", {
             "customer_name": name, "amount_rupees": "25.00",
-            "entry_type": "payment"
+            "entry_type": "payment", "note": "test payment"
         })
-        assert second.status_code == 200
-        assert second.json()["balance_rupees"] == 75.0
-        assert second.json()["total_credit_rupees"] == 100.0
-        assert second.json()["total_paid_rupees"] == 25.0
+        self.assertEqual(result["balance_rupees"], 75.0)
+        self.assertEqual(result["total_credit_rupees"], 100.0)
+        self.assertEqual(result["total_paid_rupees"], 25.0)
 
-def test_command_preview_does_not_write_until_confirmation():
-    name = unique_name()
-    with TestClient(app) as client:
-        preview = client.post("/assistant/command", json={
+    def test_command_preview_does_not_write_until_confirmation(self):
+        name = "Preview Only Customer"
+        preview = self.request("POST", "/assistant/command", {
             "text": f"{name} ke naam 200 rupaye udhaar likho"
         })
-        assert preview.status_code == 200
-        data = preview.json()
-        assert data["intent"] == "ledger_preview"
-        assert data["requires_confirmation"] is True
-        # Preview stage is only an interpretation; it cannot mutate the ledger.
-        assert client.get("/ledger/" + name).status_code == 404
+        self.assertEqual(preview["intent"], "ledger_preview")
+        with self.assertRaises(HTTPError) as exc:
+            urlopen(self.base + "/ledger/" + name.replace(" ", "%20"), timeout=5)
+        self.assertEqual(exc.exception.code, 404)
+        result = self.request("POST", "/assistant/confirm-ledger", {
+            "customer_name": preview["customer_name"],
+            "amount_rupees": preview["amount_rupees"],
+            "entry_type": preview["entry_type"],
+        })
+        self.assertEqual(result["balance_rupees"], 200.0)
 
-def test_memory_create_list_delete():
-    with TestClient(app) as client:
-        created = client.post("/memory", json={"category": "preference", "content": "Test memory"})
-        assert created.status_code == 200
-        memory_id = created.json()["id"]
-        assert any(x["id"] == memory_id for x in client.get("/memory").json())
-        assert client.delete(f"/memory/{memory_id}").json()["deleted"] is True
+    def test_memory_create_list_delete(self):
+        created = self.request("POST", "/memory", {"category": "preference", "content": "Test memory"})
+        memories = self.request("GET", "/memory")
+        self.assertTrue(any(item["id"] == created["id"] for item in memories))
+        deleted = self.request("DELETE", f"/memory/{created['id']}")
+        self.assertTrue(deleted["deleted"])
+
+if __name__ == "__main__":
+    unittest.main()

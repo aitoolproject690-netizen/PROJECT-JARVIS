@@ -1,4 +1,6 @@
-import httpx
+import json
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from app.config import LLM_BASE_URL, LLM_MODEL, LLM_API_KEY
 from app.database import connection
 
@@ -23,7 +25,7 @@ def saved_memory_context() -> str:
     except Exception:
         return ""
 
-async def chat(message: str) -> str:
+def chat(message: str) -> str:
     if not LLM_BASE_URL:
         return "Mera language model abhi connect nahi hai. Local OpenAI-compatible model server ka URL configure karo."
     headers = {"Content-Type": "application/json"}
@@ -37,15 +39,19 @@ async def chat(message: str) -> str:
         ],
         "temperature": 0.5,
     }
+    request = Request(
+        f"{LLM_BASE_URL}/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=5.0)) as client:
-            response = await client.post(f"{LLM_BASE_URL}/chat/completions", headers=headers, json=payload)
-            response.raise_for_status()
-            data = response.json()
+        with urlopen(request, timeout=45) as response:
+            data = json.loads(response.read().decode("utf-8"))
         answer = data["choices"][0]["message"]["content"]
         if isinstance(answer, list):
             answer = " ".join(part.get("text", "") for part in answer if isinstance(part, dict))
         answer = str(answer).strip()
         return answer or "Is baar model se khaali jawab mila."
-    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+    except (HTTPError, URLError, TimeoutError, KeyError, TypeError, ValueError, OSError):
         return "Local AI server se jawab nahi mil paaya. Server, model name aur network check karo."

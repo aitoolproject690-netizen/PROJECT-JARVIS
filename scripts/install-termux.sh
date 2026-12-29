@@ -10,8 +10,6 @@ else
   git clone "$REPO" "$DEST"
 fi
 cd "$DEST"
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
 if [ ! -f .env ]; then
   cat > .env <<'EOF'
 JARVIS_APP_NAME=JARVIS
