@@ -127,19 +127,34 @@ def _is_shop_feeling(message: str) -> bool:
 
 
 def _is_general_emotional_distress(message: str) -> bool:
-    """Recognize first-person distress without assuming its cause."""
+    """Recognize first-person distress across English, Hinglish, and Hindi.
+
+    Shop-specific feelings are routed before this function, so this route never
+    assumes that a general low mood is caused by work or the user's shop.
+    """
     distress_markers = (
-        "pareshan", "tension", "dukhi", "udaas", "udas", "ghabra",
-        "sad", "upset", "anxious", "worried", "mann kharab", "man kharab",
-        "mood off", "mood kharab", "dil udaas", "rona aa", "akela lag",
-        "thak gaya", "thak gayi",
-        "परेशान", "तनाव", "दुखी", "उदास", "घबर", "बेचैन", "चिंता",
-        "मन खराब", "मूड खराब", "अकेला लग", "अकेली लग", "रोने का मन",
+        "pareshan", "pareshani", "tension", "stress", "stressed",
+        "overwhelmed", "dukhi", "udaas", "udas", "ghabra", "ghabrahat",
+        "sad", "upset", "anxious", "anxiety", "worried", "worrying",
+        "lonely", "alone", "empty", "hopeless", "down", "depressed",
+        "depression", "scared", "afraid", "exhausted", "burnt out",
+        "burned out", "not okay", "not ok", "not good", "feeling low",
+        "feel low", "mann kharab", "man kharab", "mann nahi lag",
+        "man nahi lag", "mood off", "mood kharab", "dil udaas",
+        "dil nahi lag", "rona aa", "akela lag", "thak gaya", "thak gayi",
+        "परेशान", "परेशानी", "तनाव", "टेंशन", "दुखी", "उदास", "घबर",
+        "बेचैन", "चिंता", "मन खराब", "मूड खराब", "मन नहीं लग",
+        "दिल उदास", "दिल नहीं लग", "अकेला लग", "अकेली लग",
+        "रोने का मन", "थक गया", "थक गई", "अकेलापन", "डर लग",
+        "अच्छा नहीं लग रहा", "अच्छा नहीं लग रहा है",
     )
     personal_state_markers = (
         "main ", "mai ", "mujhe ", "mera ", "meri ", "man ", "mann ",
-        "mood ", "i feel", "i am ", "i'm ", "feeling ",
-        "मैं ", "मुझे ", "मेरा ", "मेरी ", "मन ", "मेरा मन",
+        "mood ", "i feel", "i am ", "i'm ", "i have ", "i've ",
+        "ive been feeling", "i've been feeling", "i don't feel",
+        "i do not feel", "my mood", "my mind", "feeling ",
+        "मैं ", "मुझे ", "मेरा ", "मेरी ", "मन ", "मेरा मन", "मेरा मूड",
+        "आज मैं", "आज मुझे",
     )
     has_distress = any(marker in message for marker in distress_markers)
     has_personal_state = any(marker in message for marker in personal_state_markers)
