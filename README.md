@@ -17,12 +17,12 @@ bash ~/PROJECT-JARVIS/scripts/start-termux.sh
 The backend listens only on \`127.0.0.1:8000\`; it is not exposed to your Wi-Fi network.
 
 ## Included features
-- Android app shell with native Hindi speech recognition and Android text-to-speech.
+- Android app shell with native speech recognition and Android text-to-speech; supported Android 14+ speech services can detect Hindi and English, and recognition errors are not sent to the AI as user messages.
 - Shop ledger for customer udhaar, payments, balances and daily totals.
 - Conservative Hindi/Hinglish command preview. Ledger changes require a separate confirmation.
 - Intent router for arithmetic, explicit general-knowledge questions, and ordinary conversation.
 - Safe deterministic calculator for basic arithmetic and percentages, including common Roman Hindi and Devanagari multiplication wording.
-- Six recent chat turns kept in RAM, with a visible clear-context control.
+- Up to four recent chat turns kept in RAM, with a bounded prompt budget and visible clear-context control.
 - Explicit "yaad rakhna / remember this" facts stored locally in SQLite as a separate persistent memory category.
 - Saved explicit facts remain available after the short-term chat context is cleared; clearing chat does not delete saved facts.
 - Privacy-gated Wikipedia introductions for explicit general-knowledge questions; personal questions and shop messages are not sent to Wikipedia.
