@@ -4,12 +4,13 @@ from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from app.config import APP_NAME, API_TOKEN
 from app.database import init_db, connection
-from app.schemas import CustomerCreate, LedgerEntryCreate, CommandRequest, ConfirmEntryRequest, MemoryCreate
+from app.schemas import CustomerCreate, LedgerEntryCreate, CommandRequest, ConfirmEntryRequest, ChatRequest, MemoryCreate
 from app.ledger import create_customer, add_entry, get_ledger, daily_summary
 from app.assistant import parse_command
+from app.llm import chat as llm_chat
 
-app = FastAPI(title=f"{APP_NAME} API", version="0.2.0",
-              description="Local-first JARVIS foundation. Financial writes require an explicit confirmation request.")
+app = FastAPI(title=f"{APP_NAME} API", version="0.3.0",
+              description="Local-first JARVIS foundation. Financial writes require explicit confirmation.")
 
 def require_auth(x_jarvis_token: str | None = Header(default=None)):
     if API_TOKEN and x_jarvis_token != API_TOKEN:
@@ -24,11 +25,15 @@ def startup():
 def home():
     return FileResponse(Path(__file__).parent / "static" / "index.html")
 
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    return FileResponse(Path(__file__).parent / "static" / "sw.js", media_type="application/javascript")
+
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": APP_NAME, "version": "0.2.0"}
+    return {"ok": True, "service": APP_NAME, "version": "0.3.0"}
 
 @app.post("/customers", dependencies=[Depends(require_auth)])
 def post_customer(payload: CustomerCreate):
@@ -59,9 +64,12 @@ def report_daily():
 def command(payload: CommandRequest):
     return parse_command(payload.text)
 
+@app.post("/assistant/chat", dependencies=[Depends(require_auth)])
+async def assistant_chat(payload: ChatRequest):
+    return {"reply": await llm_chat(payload.message)}
+
 @app.post("/assistant/confirm-ledger", dependencies=[Depends(require_auth)])
 def confirm_ledger(payload: ConfirmEntryRequest):
-    # This is a separate explicit endpoint: the UI must show the preview and ask the user first.
     return add_entry(payload.customer_name, payload.amount_rupees, payload.entry_type, payload.note)
 
 @app.get("/memory", dependencies=[Depends(require_auth)])

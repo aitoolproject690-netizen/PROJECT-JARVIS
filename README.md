@@ -2,15 +2,16 @@
 
 A local-first personal assistant foundation for Android and a Python backend.
 
-## What works in this milestone
-- FastAPI backend with health and API documentation endpoints.
-- SQLite customer ledger; money is stored as integer paise to avoid floating-point account errors.
+## Implemented in this milestone
+- FastAPI backend and OpenAPI docs.
+- SQLite customer ledger; money is stored as integer paise.
 - Customer records, credit entries, payments, balances, and daily totals.
-- Conservative Hindi/Hinglish command parsing that creates a preview only.
-- Financial changes require a separate explicit confirmation API call.
-- User-managed notes/memory endpoints.
-- Mobile-friendly web interface with browser speech input (where supported), text-to-speech, camera permission preview, and WhatsApp/share/dialer hand-off links.
-- Automated tests and GitHub Actions CI.
+- Conservative Hindi/Hinglish command previews; financial changes require a separate confirmation.
+- User-managed memory endpoints.
+- Optional OpenAI-compatible local model connection (llama.cpp / compatible local server).
+- Mobile-friendly web interface with browser speech input where supported, text-to-speech, camera preview, WhatsApp share hand-off, and phone dialer hand-off.
+- PWA manifest/service worker for installable mobile web shell.
+- Pytest suite and GitHub Actions CI.
 
 ## Run locally (Python 3.11+)
 ```bash
@@ -20,21 +21,21 @@ pip install -r requirements.txt
 cp .env.example .env
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
-Open http://127.0.0.1:8000
+Open http://127.0.0.1:8000 · API docs: http://127.0.0.1:8000/docs
 
-API documentation: http://127.0.0.1:8000/docs
+## Connect a local model
+Set `JARVIS_LLM_BASE_URL` to an OpenAI-compatible `/v1` endpoint, for example `http://127.0.0.1:18080/v1` for a local llama.cpp server, and set `JARVIS_LLM_MODEL` to the model's served name. Keep the model server on the same device/network you control. The small model previously used on a phone may answer simple prompts but is not equivalent to human-level general intelligence.
 
-## Mobile use
-Open the web app on the Android phone while the backend is reachable. Browser speech recognition varies by browser and language. Camera preview requires HTTPS or localhost and a user tap.
-
-## Important limitations
-- The web interface can open WhatsApp sharing and the phone dialer; it cannot silently read private WhatsApp chats or inject an AI voice into a normal cellular call. Those require separate Android app integration, user-granted permissions, and platform/provider support.
-- Camera capture is a preview only; image understanding needs a configured vision model.
-- This repository does not include a trained general-purpose AI model. The assistant uses a safe command parser now; a pluggable reasoning model can be added later.
-- Cloud deployment is intentionally not configured until authentication, backups, data residency, and costs are reviewed.
+## Mobile/device limitations
+- Browser speech recognition support and Hindi accuracy vary by browser/device.
+- Camera control is a browser capture preview only; a vision model is not connected yet.
+- WhatsApp opens a prefilled share flow; it does not silently read private chats or send unattended messages.
+- Call opens the phone dialer. A web app cannot inject AI speech into a normal cellular call; that needs a separate native/telephony integration and explicit user consent.
+- Direct Android settings/app control and true always-on hotword need a native Android app and device permissions.
+- No cloud deployment has been enabled.
 
 ## Security
-- Keep the repository private before adding real keys or customer data.
-- Never commit .env files, API keys, passwords, OTPs, tokens, or the live SQLite database.
-- Set JARVIS_API_TOKEN before exposing the API beyond localhost.
-- The first public demo must use dummy customer records only.
+- Do not commit secrets, .env, or the live SQLite database.
+- Keep the repo private before adding private records or keys; public demo must use fake data.
+- Set `JARVIS_API_TOKEN` before exposing the API beyond localhost.
+- Important actions require review and confirmation.

@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827"><title>JARVIS</title>
+<meta name="theme-color" content="#101827"><meta name="description" content="Local-first personal assistant">
+<link rel="manifest" href="/static/manifest.webmanifest"><title>JARVIS</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header><div class="orb">J</div><div><h1>JARVIS</h1><p>Personal assistant · local-first foundation</p></div><span id="status" class="status">Offline</span></header>
 <main>
+<section class="panel"><details><summary>Connection settings</summary><p class="muted">If you configured a JARVIS API token, paste it here. It stays in this browser's local storage.</p><div class="controls"><input id="token" type="password" autocomplete="off" placeholder="API token (optional)"><button id="saveToken">Save token</button></div></details></section>
 <section class="panel hero"><p class="eyebrow">VOICE CONSOLE</p><h2>Haan bhai, bolo.</h2><p class="muted">Hindi / Hinglish command bolo ya type karo. Financial changes pehle preview honge.</p>
 <div class="controls"><button id="mic" class="primary">🎙️ Speak</button><input id="command" placeholder="Jaise: Narayan ka hisaab dikhao"><button id="send">Send</button></div>
 <div id="reply" class="reply" aria-live="polite">JARVIS ready hone ke liye backend connect karo.</div>
@@ -15,7 +17,7 @@
 <section class="panel"><h2>Shop ledger</h2><div class="controls"><input id="customer" placeholder="Customer name"><button id="showLedger">Show account</button></div><div id="ledger" class="reply muted">No customer selected.</div></section>
 <section class="grid">
 <div class="panel"><h3>WhatsApp</h3><p class="muted">Draft a message; you review and send it in WhatsApp.</p><textarea id="waText" placeholder="Message likho..."></textarea><button id="waShare">Open WhatsApp share</button></div>
-<div class="panel"><h3>Call</h3><p class="muted">Opens the phone dialer. JARVIS cannot speak inside a normal carrier call from this web app.</p><input id="phone" placeholder="Phone number"><button id="dial">Open dialer</button></div>
+<div class="panel"><h3>Call</h3><p class="muted">Opens the phone dialer. This browser app cannot speak inside a normal carrier call.</p><input id="phone" placeholder="Phone number"><button id="dial">Open dialer</button></div>
 </section>
 <section class="panel"><h3>Camera</h3><p class="muted">Camera preview only; image AI is not connected yet.</p><input id="camera" type="file" accept="image/*" capture="environment"><img id="photo" class="photo hidden" alt="Camera preview"></section>
 </main>

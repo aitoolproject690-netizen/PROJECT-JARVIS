@@ -22,8 +22,11 @@ async function sendCommand(){
       $("preview").innerHTML=`<strong>Confirm this entry?</strong><p>${escapeHtml(r.customer_name)} · ₹${escapeHtml(r.amount_rupees)} · ${r.entry_type==="credit"?"Udhar":"Payment"}</p><button id="confirmEntry" class="primary">Confirm and save</button> <button id="cancelEntry">Cancel</button>`;
       $("confirmEntry").onclick=confirmEntry;$("cancelEntry").onclick=()=>{$("preview").classList.add("hidden");pendingPreview=null;};
       say("Preview taiyaar hai. Confirm kiye bina kuch nahi likha.");
-    } else say(r.message||"Command received.");
-  }catch(e){say("Backend connection error: "+e.message);}
+    } else {
+      const ai=await api("/assistant/chat",{method:"POST",body:JSON.stringify({message:text})});
+      say(ai.reply||r.message||"Command received.");
+    }
+  }catch(e){say("JARVIS: "+e.message);}
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function confirmEntry(){
@@ -35,10 +38,11 @@ async function confirmEntry(){
 }
 async function showLedger(){
   const name=$("customer").value.trim();if(!name)return;
-  try{const r=await api("/ledger/"+encodeURIComponent(name));$("ledger").innerHTML=`<b>${escapeHtml(r.customer.name)}</b><p> कुल बाकी: <b>₹${r.balance_rupees.toFixed(2)}</b></p>`+r.entries.map(e=>`<div>${escapeHtml(e.created_at)} · ${e.entry_type==="credit"?"उधार":"जमा"} ₹${(e.amount_paise/100).toFixed(2)} ${escapeHtml(e.note)}</div>`).join("");}
+  try{const r=await api("/ledger/"+encodeURIComponent(name));$("ledger").innerHTML=`<b>${escapeHtml(r.customer.name)}</b><p>Total udhar: ₹${r.total_credit_rupees.toFixed(2)} · Jama: ₹${r.total_paid_rupees.toFixed(2)} · Baaki: <b>₹${r.balance_rupees.toFixed(2)}</b></p>`+r.entries.map(e=>`<div>${escapeHtml(e.created_at)} · ${e.entry_type==="credit"?"उधार":"जमा"} ₹${(e.amount_paise/100).toFixed(2)} ${escapeHtml(e.note)}</div>`).join("");}
   catch(e){$("ledger").textContent=e.message;}
 }
 $("send").onclick=sendCommand;$("showLedger").onclick=showLedger;
+$("saveToken").onclick=()=>{localStorage.setItem("jarvis_token",$("token").value);$("token").value="";say("Token is browser mein save kar diya.");};
 $("waShare").onclick=()=>{const t=encodeURIComponent($("waText").value);window.open("https://wa.me/?text="+t,"_blank");};
 $("dial").onclick=()=>{const p=$("phone").value.replace(/[^+\d]/g,"");if(p)location.href="tel:"+p;};
 $("camera").onchange=e=>{const f=e.target.files?.[0];if(!f)return;$("photo").src=URL.createObjectURL(f);$("photo").classList.remove("hidden");};
@@ -49,4 +53,5 @@ $("mic").onclick=()=>{
  rec.onresult=e=>{$("command").value=e.results[0][0].transcript;sendCommand();};
  rec.onerror=()=>say("Microphone ya speech recognition permission check karo.");rec.start();
 };
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}
 health();setInterval(health,20000);

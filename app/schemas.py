@@ -29,6 +29,9 @@ class ConfirmEntryRequest(BaseModel):
     entry_type: str = Field(pattern="^(credit|payment)$")
     note: str = Field(default="", max_length=250)
 
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
 class MemoryCreate(BaseModel):
     category: str = Field(default="note", max_length=40)
     content: str = Field(min_length=1, max_length=2000)
