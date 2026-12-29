@@ -20,7 +20,11 @@ The backend listens only on `127.0.0.1:8000`; it is not exposed to your Wi-Fi ne
 - Android app shell with native Hindi speech recognition and Android text-to-speech.
 - Shop ledger for customer udhaar, payments, balances and daily totals.
 - Conservative Hindi/Hinglish command preview. Ledger changes require a separate confirmation.
-- Persistent user-managed notes and memory.
+- Intent router for arithmetic, explicit general-knowledge questions, and ordinary conversation.
+- Safe deterministic calculator for basic arithmetic and percentages.
+- Four recent chat turns kept in RAM only, with a visible clear-context control.
+- Privacy-gated Wikipedia introductions for explicit general-knowledge questions; ordinary chat and shop messages are not sent to Wikipedia.
+- Persistent user-managed notes; saved notes are not automatically sent to the AI.
 - Optional connection to an OpenAI-compatible local model server.
 - WhatsApp share hand-off and phone dialer hand-off.
 - Image picker preview.
