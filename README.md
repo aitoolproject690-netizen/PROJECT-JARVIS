@@ -2,42 +2,43 @@
 
 A local-first personal assistant foundation for Android and a Python backend.
 
+## Start on your Android phone (Termux)
+1. Install Termux from its official F-Droid or GitHub source, then open it.
+2. Paste this one command:
+```bash
+pkg update -y && pkg install -y curl bash && bash -c "$(curl -fsSL https://raw.githubusercontent.com/aitoolproject690-netizen/PROJECT-JARVIS/main/scripts/install-termux.sh)"
+```
+3. Start the backend:
+```bash
+bash ~/PROJECT-JARVIS/scripts/start-termux.sh
+```
+4. Install the JARVIS Android debug APK from the latest successful **Build JARVIS Android APK** GitHub Actions run. Keep Termux running while using the app.
+
+The backend binds only to `127.0.0.1:8000`. It does not expose the shop database to the Wi-Fi network.
+
 ## Implemented
 - FastAPI backend and OpenAPI docs.
 - SQLite customer ledger; money is stored as integer paise.
 - Customer records, credit entries, payments, balances, and daily totals.
 - Conservative Hindi/Hinglish command previews; financial changes require a separate confirmation.
-- User-managed persistent notes; saved notes are supplied as context to the connected model.
+- User-managed persistent notes; saved notes are provided as context to the configured model.
 - Optional OpenAI-compatible local model connection (llama.cpp / compatible local server).
-- Mobile-friendly web interface with browser speech input where supported, text-to-speech, camera preview, WhatsApp share hand-off, and phone dialer hand-off.
-- PWA manifest/service worker for an installable mobile web shell.
-- Python tests and GitHub Actions CI, including JavaScript syntax checks.
+- Mobile-friendly web UI with native Android speech input where supported, Android speech output, image picker, WhatsApp share hand-off, and phone dialer hand-off.
+- Native Android wrapper with microphone permission, Hindi speech recognition, Android text-to-speech, dialer and WhatsApp share intents.
+- PWA shell, Python tests, JavaScript syntax checks, and Android APK build workflow.
 
-## Run locally (Python 3.11+)
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-Open http://127.0.0.1:8000 · API docs: http://127.0.0.1:8000/docs
+## Local model
+The Termux installer creates a local `.env` that points to `http://127.0.0.1:18080/v1` using model name `local-model`. This assumes a compatible llama.cpp server is running on that port. If it is not running, chat reports that the model is unavailable; ledger and local functions still work. A small phone model is not human-level general intelligence.
 
-The app loads environment values from the local `.env` file. Do not upload that file.
-
-## Connect a local model
-Set `JARVIS_LLM_BASE_URL` to an OpenAI-compatible `/v1` endpoint, for example `http://127.0.0.1:18080/v1` for a local llama.cpp server, and set `JARVIS_LLM_MODEL` to the served model name. Keep the model server on a device/network you control. A small phone model may handle simple prompts but is not human-level general intelligence. Saved memory notes are passed to the configured model, so only store notes you are comfortable sharing with that local inference endpoint.
-
-## Mobile/device limitations
-- Browser speech recognition support and Hindi accuracy vary by browser/device and may rely on network speech services.
-- Camera control is a browser capture preview only; image understanding is not connected yet.
-- WhatsApp opens a prefilled share flow; it does not silently read private chats or send unattended messages.
-- Call opens the phone dialer. A web app cannot inject AI speech into a normal cellular call; this requires a separate native/telephony integration and explicit user consent.
-- Direct Android settings/app control and true always-on hotword require a native Android app and device permissions.
-- No cloud deployment has been enabled.
+## Honest device limitations
+- Speech recognition availability and Hindi accuracy depend on Android's speech service and language packs.
+- Image picker is available; image understanding needs a vision model and is not connected yet.
+- WhatsApp opens a prefilled share screen; JARVIS does not silently read private chats or send unattended messages.
+- Calls open the phone dialer. Speaking as AI inside an ordinary cellular call requires a separate telephony integration and consent.
+- Direct control of arbitrary Android apps, always-on hotword, and smart-home devices need further native integrations and device setup.
 
 ## Security
 - Do not commit secrets, `.env`, or the live SQLite database.
-- Keep the repo private before adding private records or keys; public demo must use fake data.
-- Set `JARVIS_API_TOKEN` before exposing the API beyond localhost. With no token, write/data endpoints accept only loopback/test clients.
-- Important ledger writes require a preview and separate confirmation.
+- This repository is currently public; use fake demo data only until private access is verified.
+- Backend data routes are loopback-only when no `JARVIS_API_TOKEN` is set.
+- Important ledger writes require explicit confirmation.

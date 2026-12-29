@@ -8,7 +8,11 @@ async function api(path, options={}) {
   if(!res.ok) throw new Error(data.detail||"Request failed");
   return data;
 }
-function say(text){$("reply").textContent=text; if("speechSynthesis" in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}
+function say(text){
+  $("reply").textContent=text;
+  if(window.JarvisNative?.speak) window.JarvisNative.speak(String(text));
+  else if("speechSynthesis" in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}
+}
 async function health(){try{await api("/health");$("status").textContent="Online";$("status").style.color="#65dfaa"}catch{$("status").textContent="Offline"}}
 async function sendCommand(){
   const text=$("command").value.trim(); if(!text)return;
@@ -51,10 +55,12 @@ async function loadMemory(){
 $("send").onclick=sendCommand;$("showLedger").onclick=showLedger;
 $("saveToken").onclick=()=>{localStorage.setItem("jarvis_token",$("token").value);$("token").value="";say("Token is browser mein save kar diya.");health();};
 $("saveMemory").onclick=async()=>{const content=$("memoryContent").value.trim();if(!content)return;try{await api("/memory",{method:"POST",body:JSON.stringify({category:$("memoryCategory").value.trim()||"note",content})});$("memoryContent").value="";await loadMemory();say("Memory save ho gayi.");}catch(e){say("Memory save nahi hui: "+e.message);}};
-$("waShare").onclick=()=>{const t=encodeURIComponent($("waText").value);window.open("https://wa.me/?text="+t,"_blank");};
-$("dial").onclick=()=>{const p=$("phone").value.replace(/[^+\d]/g,"");if(p)location.href="tel:"+p;};
+$("waShare").onclick=()=>{const text=$("waText").value;if(window.JarvisNative?.shareWhatsApp)window.JarvisNative.shareWhatsApp(text);else window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank");};
+$("dial").onclick=()=>{const p=$("phone").value.replace(/[^+\d]/g,"");if(!p)return;if(window.JarvisNative?.dial)window.JarvisNative.dial(p);else location.href="tel:"+p;};
 $("camera").onchange=e=>{const f=e.target.files?.[0];if(!f)return;$("photo").src=URL.createObjectURL(f);$("photo").classList.remove("hidden");};
+window.onJarvisSpeechResult=text=>{$("command").value=String(text||"");if(text)sendCommand();};
 $("mic").onclick=()=>{
+ if(window.JarvisNative?.startListening){say("Haan bhai, bol.");window.JarvisNative.startListening();return;}
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){say("Is browser mein voice recognition supported nahi. Type karke bhejo.");return;}
  const rec=new SR();rec.lang="hi-IN";rec.interimResults=false;
