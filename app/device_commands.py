@@ -57,10 +57,11 @@ def detect_device_command(message: str):
         }
 
     # Normalize an optional wake word for the explicit contact/action patterns below.
-    command_text = re.sub(r"^(?:jarvis|please|bhai)\s*[,،]?\s*", "", text).strip()
+    command_text = " ".join(str(message or "").split())
+    command_text = re.sub(r"^(?:jarvis|please|bhai)\s*[,،]?\s*", "", command_text, flags=re.IGNORECASE).strip()
 
     # Contact calls are routed locally too, so basic calling does not depend on Gemini.
-    call_prefix = re.fullmatch(r"(?:call|dial|कॉल|डायल)\s+(.+)", command_text)
+    call_prefix = re.fullmatch(r"(?:call|dial|कॉल|डायल)\s+(.+)", command_text, flags=re.IGNORECASE)
     if call_prefix:
         target = re.sub(r"\s+(?:ko|please|karo|kar do|कॉल करो)$", "", call_prefix.group(1)).strip(" ,.!?।")
         if target and target.casefold() not in {"me", "myself", "mujhe", "khud", "karo"}:
@@ -74,6 +75,7 @@ def detect_device_command(message: str):
         r"(?:karo|kar do|lagao|laga do|milao|mila do|karna hai|"
         r"करो|कर दो|लगाओ|लगा दो|मिलाओ|मिला दो)",
         command_text,
+        flags=re.IGNORECASE,
     )
     if call_suffix:
         target = call_suffix.group(1).strip(" ,.!?।")
@@ -96,7 +98,7 @@ def detect_device_command(message: str):
         r"\s*[:,-]?\s*(.+)$",
     )
     for pattern in whatsapp_patterns:
-        match = re.fullmatch(pattern, command_text)
+        match = re.fullmatch(pattern, command_text, flags=re.IGNORECASE)
         if match:
             contact = match.group(1).strip(" ,.!?।")
             spoken_message = re.sub(
