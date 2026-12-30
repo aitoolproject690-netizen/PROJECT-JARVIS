@@ -101,6 +101,16 @@ class DeviceCommandTests(unittest.TestCase):
             "message": "hello bhai",
         })
 
+    def test_call_contact_in_devanagari(self):
+        result = detect_device_command("महेंद्र को कॉल करो")
+        self.assertEqual(result["action"], "place_call")
+        self.assertEqual(result["arguments"], {"contact_name_or_number": "महेंद्र"})
+
+    def test_call_contact_in_devanagari_with_phone_lagao(self):
+        result = detect_device_command("महेंद्र को फोन लगाओ")
+        self.assertEqual(result["action"], "place_call")
+        self.assertEqual(result["arguments"], {"contact_name_or_number": "महेंद्र"})
+
     def test_ordinary_call_mention_is_not_a_call_command(self):
         self.assertIsNone(detect_device_command("I called Papa yesterday"))
 
