@@ -121,7 +121,7 @@ def detect_device_command(message: str):
         r"(?:bhejo|bhej do|send karo|likho|भेजो|भेज दो)\s*[:,-]?\s*(.+)$",
     )
     for pattern in instagram_patterns:
-        match = re.fullmatch(pattern, command_text)
+        match = re.fullmatch(pattern, command_text, flags=re.IGNORECASE)
         if match:
             username = match.group(1).lstrip("@")
             spoken_message = re.sub(
