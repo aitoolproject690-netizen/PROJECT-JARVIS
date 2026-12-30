@@ -91,6 +91,7 @@ window.onJarvisSpeechError=message=>{
   if(/permission|not available|network/i.test(detail)){
     voiceMode=false;
     setVoiceState("idle");
+    if(wakeWordActive&&!sending)setTimeout(()=>window.JarvisNative?.resumeWakeWord?.(),900);
     return;
   }
   setVoiceState("idle");
