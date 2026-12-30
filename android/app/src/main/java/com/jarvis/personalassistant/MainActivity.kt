@@ -3,6 +3,7 @@ package com.jarvis.personalassistant
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.icu.text.Transliterator
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -496,32 +497,70 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         performContactAction(pending)
     }
 
+    private fun normalizeContactText(value: String): String =
+        value.lowercase(Locale.ROOT)
+            .replace(Regex("[\\p{M}\\p{P}\\p{S}\\s]+"), "")
+
+    private fun contactSearchForms(value: String): Set<String> {
+        val forms = linkedSetOf(normalizeContactText(value))
+        // Compare both scripts using Android ICU transliteration, while retaining
+        // the original form so native Contacts filtering still gets first chance.
+        val directions = listOf("Devanagari-Latin", "Latin-Devanagari")
+        for (direction in directions) {
+            try {
+                val converted = Transliterator.getInstance(direction).transliterate(value)
+                forms.add(normalizeContactText(converted))
+            } catch (_: Exception) {
+                // Keep exact-script matching available if a transliterator is absent.
+            }
+        }
+        return forms.filter { it.isNotBlank() }.toSet()
+    }
+
     private fun searchContacts(query: String): List<ContactOption> {
         val results = mutableListOf<ContactOption>()
-        val filterUri = Uri.withAppendedPath(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
-            Uri.encode(query)
-        )
+        val queryForms = contactSearchForms(query)
         val projection = arrayOf(
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
             ContactsContract.CommonDataKinds.Phone.NUMBER
         )
-        contentResolver.query(
-            filterUri,
-            projection,
-            null,
-            null,
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
-        )?.use { cursor ->
+        // First use Android's indexed contact filter for speed.
+        val filterUri = Uri.withAppendedPath(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
+            Uri.encode(query)
+        )
+        contentResolver.query(filterUri, projection, null, null,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC")?.use { cursor ->
             val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
             val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-            while (cursor.moveToNext() && results.size < 8) {
+            while (cursor.moveToNext()) {
                 val name = if (nameIndex >= 0) cursor.getString(nameIndex).orEmpty() else ""
                 val number = if (numberIndex >= 0) cursor.getString(numberIndex).orEmpty() else ""
                 if (number.isNotBlank()) results.add(ContactOption(name, number))
             }
         }
-        return results.distinctBy { it.number.filter { ch -> ch.isDigit() } }
+
+        // Android's filter is script-sensitive on some devices. Scan the phone
+        // contact index as a fallback and compare transliterated name forms.
+        contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            projection, null, null,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+        )?.use { cursor ->
+            val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+            val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            while (cursor.moveToNext()) {
+                val name = if (nameIndex >= 0) cursor.getString(nameIndex).orEmpty() else ""
+                val number = if (numberIndex >= 0) cursor.getString(numberIndex).orEmpty() else ""
+                if (number.isBlank() || name.isBlank()) continue
+                val nameForms = contactSearchForms(name)
+                val matched = queryForms.any { q ->
+                    nameForms.any { n -> n == q || n.startsWith(q) || q.startsWith(n) }
+                }
+                if (matched) results.add(ContactOption(name, number))
+            }
+        }
+        return results.distinctBy { it.number.filter { ch -> ch.isDigit() } }.take(8)
     }
 
     private fun performContactAction(pending: PendingContactAction) {
