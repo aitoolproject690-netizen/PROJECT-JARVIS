@@ -45,6 +45,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val cameraRequest = 4104
     private var waitingForSpeechPermission = false
     private var pendingContactAction: PendingContactAction? = null
+    private var awaitingContactChoice: Pair<PendingContactAction, List<ContactOption>>? = null
     private var pendingTorchAction: PendingTorchAction? = null
 
     private data class PendingContactAction(
@@ -189,8 +190,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!text.isNullOrBlank()) sendSpeechResult(text)
-                else runOnUiThread {
+                if (!text.isNullOrBlank()) {
+                    runOnUiThread {
+                        if (!handleContactChoice(text)) sendSpeechResult(text)
+                    }
+                } else runOnUiThread {
                     Toast.makeText(this@MainActivity, "Awaaz samajh nahi aayi. Dobara boliye.", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -563,6 +567,47 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         return results.distinctBy { it.number.filter { ch -> ch.isDigit() } }.take(8)
     }
 
+    private fun speakContactPrompt(message: String) {
+        tts?.setLanguage(Locale("hi", "IN"))
+        tts?.speak(message.take(1000), TextToSpeech.QUEUE_FLUSH, null, "jarvis-contact-choice-" + System.nanoTime())
+    }
+
+    private fun handleContactChoice(spoken: String): Boolean {
+        val awaiting = awaitingContactChoice ?: return false
+        val (pending, contacts) = awaiting
+        val value = normalizeContactText(spoken)
+        val patterns = listOf(
+            listOf("1", "एक", "पहला", "पहली", "पहले", "pehla", "pahla", "first", "one"),
+            listOf("2", "दो", "दूसरा", "दूसरी", "dusra", "doosra", "second", "two"),
+            listOf("3", "तीन", "तीसरा", "तीसरी", "teesra", "third", "three"),
+            listOf("4", "चार", "चौथा", "chautha", "four"),
+            listOf("5", "पांच", "पाँच", "पांचवा", "paanch", "five"),
+            listOf("6", "छह", "छठा", "chhatha", "six"),
+            listOf("7", "सात", "सातवां", "saat", "seven"),
+            listOf("8", "आठ", "आठवां", "aath", "eight")
+        )
+        var selectedIndex = -1
+        for (i in contacts.indices) {
+            if (i < patterns.size && patterns[i].any { value.contains(normalizeContactText(it)) }) {
+                selectedIndex = i
+                break
+            }
+            val tail = contacts[i].number.filter { it.isDigit() }.takeLast(4)
+            if (tail.length == 4 && value.contains(tail)) { selectedIndex = i; break }
+            val name = normalizeContactText(contacts[i].name)
+            if (name.isNotBlank() && value.contains(name)) { selectedIndex = i; break }
+        }
+        if (selectedIndex !in contacts.indices) {
+            speakContactPrompt("Samajh nahi aaya. Pehla, doosra ya teesra number boliye, phir mic dabaiye.")
+            return true
+        }
+        awaitingContactChoice = null
+        val selected = contacts[selectedIndex]
+        if (pending.type == "whatsapp") openWhatsApp(selected.number, pending.message, pending.callback)
+        else openDialer(selected.number, pending.callback)
+        return true
+    }
+
     private fun performContactAction(pending: PendingContactAction) {
         val contacts = try {
             searchContacts(pending.target)
@@ -581,14 +626,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (contacts.size == 1) {
             choose(0)
         } else {
-            val labels = contacts.map { "${it.name} · ${it.number}" }.toTypedArray()
-            AlertDialog.Builder(this)
-                .setTitle("Kaunsa contact?")
-                .setItems(labels) { _, which -> choose(which) }
-                .setOnCancelListener {
-                    notifyAction(pending.callback, false, "Contact selection cancel kar di.")
-                }
-                .show()
+            awaitingContactChoice = pending to contacts
+            val options = contacts.mapIndexed { index, contact ->
+                val tail = contact.number.filter { it.isDigit() }.takeLast(4)
+                "${index + 1}: ${contact.name}, number ke aakhri ank $tail"
+            }
+            val prompt = "${pending.target} ke ${contacts.size} number mile hain. " +
+                options.joinToString(". ") +
+                ". Kis number par call karun? Pehla, doosra ya teesra boliye. Jawab dene ke liye mic dabaiye."
+            speakContactPrompt(prompt)
         }
     }
 
