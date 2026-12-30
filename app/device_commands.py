@@ -56,6 +56,82 @@ def detect_device_command(message: str):
             "message": "Main contact ka dialer khol sakta hoon, lekin normal SIM call ki dono taraf ki awaaz ko background mein record ya sun kar baad mein summary dena Android par is app se supported nahi hai. Main call recording ka jhootha wada nahi karunga.",
         }
 
+    # Normalize an optional wake word for the explicit contact/action patterns below.
+    command_text = re.sub(r"^(?:jarvis|please|bhai)\s*[,،]?\s*", "", text).strip()
+
+    # Contact calls are routed locally too, so basic calling does not depend on Gemini.
+    call_prefix = re.fullmatch(r"(?:call|dial|कॉल|डायल)\s+(.+)", command_text)
+    if call_prefix:
+        target = re.sub(r"\s+(?:ko|please|karo|kar do|कॉल करो)$", "", call_prefix.group(1)).strip(" ,.!?।")
+        if target and target.casefold() not in {"me", "myself", "mujhe", "khud", "karo"}:
+            return _result(
+                "place_call", {"contact_name_or_number": target[:100]},
+                "Phone dialer khol raha hoon. Number dekhkar call laga lena.",
+            )
+
+    call_suffix = re.fullmatch(
+        r"(.+?)\s+ko\s+(?:call|phone|कॉल|फोन)\s+"
+        r"(?:karo|kar do|lagao|laga do|milao|mila do|karna hai|"
+        r"करो|कर दो|लगाओ|लगा दो|मिलाओ|मिला दो)",
+        command_text,
+    )
+    if call_suffix:
+        target = call_suffix.group(1).strip(" ,.!?।")
+        if target:
+            return _result(
+                "place_call", {"contact_name_or_number": target[:100]},
+                "Phone dialer khol raha hoon. Number dekhkar call laga lena.",
+            )
+
+    # Messages are prepared as drafts only; Android still requires the user to Send.
+    whatsapp_pattern = r"(?:whats ?app|watsapp|व्हाट्सऐप|व्हाट्सएप)"
+    whatsapp_patterns = (
+        rf"^{whatsapp_pattern}\s+(?:(?:par|pe|mein|me|पर|पे|में)\s+)?"
+        r"(.+?)\s+ko\s+(?:message|msg|मैसेज)\s+"
+        r"(?:bhejo|bhej do|send karo|send kar do|likho|likh do|भेजो|भेज दो)"
+        r"\s*[:,-]?\s*(.+)$",
+        rf"^(.+?)\s+ko\s+{whatsapp_pattern}\s+(?:par|pe|mein|me|पर|पे|में)\s+"
+        r"(?:message|msg|मैसेज)\s+"
+        r"(?:bhejo|bhej do|send karo|send kar do|likho|likh do|भेजो|भेज दो)"
+        r"\s*[:,-]?\s*(.+)$",
+    )
+    for pattern in whatsapp_patterns:
+        match = re.fullmatch(pattern, command_text)
+        if match:
+            contact = match.group(1).strip(" ,.!?।")
+            spoken_message = re.sub(
+                r"^(?:ki|yeh|ye|कि|यह)\s+", "", match.group(2)
+            ).strip()
+            if contact and spoken_message and len(contact) <= 100 and len(spoken_message) <= 1200:
+                return _result(
+                    "send_whatsapp_message",
+                    {"contact_name": contact, "message": spoken_message},
+                    "WhatsApp chat aur message draft khol raha hoon. Review karke Send dabana.",
+                )
+
+    instagram_pattern = r"(?:instagram|insta|इंस्टाग्राम)"
+    instagram_patterns = (
+        rf"^{instagram_pattern}\s+(?:par|pe|पर|पे)\s+"
+        r"(@?[a-z0-9._]{1,30})\s+ko\s+(?:dm|message|msg|मैसेज)\s+"
+        r"(?:bhejo|bhej do|send karo|likho|भेजो|भेज दो)\s*[:,-]?\s*(.+)$",
+        rf"^(@?[a-z0-9._]{1,30})\s+ko\s+{instagram_pattern}\s+(?:par|pe|पर|पे)\s+"
+        r"(?:dm|message|msg|मैसेज)\s+"
+        r"(?:bhejo|bhej do|send karo|likho|भेजो|भेज दो)\s*[:,-]?\s*(.+)$",
+    )
+    for pattern in instagram_patterns:
+        match = re.fullmatch(pattern, command_text)
+        if match:
+            username = match.group(1).lstrip("@")
+            spoken_message = re.sub(
+                r"^(?:ki|yeh|ye|कि|यह)\s+", "", match.group(2)
+            ).strip()
+            if spoken_message:
+                return _result(
+                    "send_instagram_message",
+                    {"username": username, "message": spoken_message[:1200]},
+                    "Instagram DM khol raha hoon. Message paste karke Send dabana.",
+                )
+
     if re.search(r"(?:flashlight|flash light|torch|फ्लैशलाइट|टॉर्च)", text):
         on_words = r"(?:on|chalu|jala|jalao|jalaa|चालू|जला|जलाओ)"
         off_words = r"(?:off|band|bujha|bujhao|बंद|बुझा|बुझाओ)"
