@@ -121,9 +121,8 @@ class WakeWordService : Service() {
                 try {
                     val model = getKwsModelConfig(1)
                         ?: throw IllegalStateException("English wake-word model config missing")
-                    model.transducer.encoder = "$MODEL_DIR/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
-                    model.transducer.decoder = "$MODEL_DIR/decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
-                    model.transducer.joiner = "$MODEL_DIR/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+                    // Use the official GigaSpeech model paths from sherpa-onnx v1.13.5.
+                    // This model ships the three regular ONNX files, not int8-suffixed variants.
                     model.numThreads = 2
                     val config = KeywordSpotterConfig(
                         featConfig = getFeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
@@ -134,8 +133,10 @@ class WakeWordService : Service() {
                         keywordsThreshold = 0.25f,
                         numTrailingBlanks = 1
                     )
-                    spotter = KeywordSpotter(assetManager = assets, config = config)
-                    stream = spotter.createStream()
+                    val keywordSpotter = KeywordSpotter(assetManager = assets, config = config)
+                    spotter = keywordSpotter
+                    val keywordStream = keywordSpotter.createStream()
+                    stream = keywordStream
 
                     val minBuffer = AudioRecord.getMinBufferSize(
                         SAMPLE_RATE,
@@ -143,33 +144,34 @@ class WakeWordService : Service() {
                         AudioFormat.ENCODING_PCM_16BIT
                     )
                     if (minBuffer <= 0) throw IllegalStateException("Android microphone buffer unavailable")
-                    recorder = AudioRecord(
+                    val audioRecorder = AudioRecord(
                         MediaRecorder.AudioSource.MIC,
                         SAMPLE_RATE,
                         AudioFormat.CHANNEL_IN_MONO,
                         AudioFormat.ENCODING_PCM_16BIT,
                         maxOf(minBuffer * 2, SAMPLE_RATE / 5 * 2)
                     )
-                    if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                    recorder = audioRecorder
+                    if (audioRecorder.state != AudioRecord.STATE_INITIALIZED) {
                         throw IllegalStateException("Android microphone could not start")
                     }
-                    recorder.startRecording()
+                    audioRecorder.startRecording()
                     updateNotification("Standby on — locally listening for “Hey JARVIS”.")
                     sendStatus(true, "Local wake-word engine ready. Say “Hey JARVIS”.")
                     val buffer = ShortArray(SAMPLE_RATE / 10)
                     while (keepRunning) {
-                        val count = recorder.read(buffer, 0, buffer.size)
+                        val count = audioRecorder.read(buffer, 0, buffer.size)
                         if (count == AudioRecord.ERROR_DEAD_OBJECT || count < 0) {
                             throw IllegalStateException("Microphone stream stopped")
                         }
                         if (count == 0) continue
                         val samples = FloatArray(count) { buffer[it] / 32768.0f }
-                        stream.acceptWaveform(samples, sampleRate = SAMPLE_RATE)
-                        while (spotter.isReady(stream)) {
-                            spotter.decode(stream)
-                            val result = spotter.getResult(stream).keyword
+                        keywordStream.acceptWaveform(samples, sampleRate = SAMPLE_RATE)
+                        while (keywordSpotter.isReady(keywordStream)) {
+                            keywordSpotter.decode(keywordStream)
+                            val result = keywordSpotter.getResult(keywordStream).keyword
                             if (result.isNotBlank()) {
-                                spotter.reset(stream)
+                                keywordSpotter.reset(keywordStream)
                                 detected = true
                                 keepRunning = false
                                 break
