@@ -13,9 +13,9 @@ tar -xjf "$WORK/model.tar.bz2" -C "$WORK"
 SOURCE="$WORK/$MODEL"
 
 mkdir -p "$DEST"
-cp "$SOURCE/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx" "$DEST/"
-cp "$SOURCE/decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx" "$DEST/"
-cp "$SOURCE/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx" "$DEST/"
+cp "$SOURCE/encoder-epoch-12-avg-2-chunk-16-left-64.onnx" "$DEST/"
+cp "$SOURCE/decoder-epoch-12-avg-2-chunk-16-left-64.onnx" "$DEST/"
+cp "$SOURCE/joiner-epoch-12-avg-2-chunk-16-left-64.onnx" "$DEST/"
 cp "$SOURCE/tokens.txt" "$DEST/"
 cp "$SOURCE/bpe.model" "$DEST/"
 
