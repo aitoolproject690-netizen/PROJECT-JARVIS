@@ -59,7 +59,7 @@ class DeviceCommandTests(unittest.TestCase):
         result = detect_device_command("Papa ko call karo")
         self.assertEqual(result["intent"], "device_action")
         self.assertEqual(result["action"], "place_call")
-        self.assertEqual(result["arguments"], {"contact_name_or_number": "papa"})
+        self.assertEqual(result["arguments"], {"contact_name_or_number": "Papa"})
 
     def test_call_phone_number_with_wake_word(self):
         result = detect_device_command("Jarvis, call 9876543210")
@@ -77,7 +77,7 @@ class DeviceCommandTests(unittest.TestCase):
         )
         self.assertEqual(result["action"], "send_whatsapp_message")
         self.assertEqual(result["arguments"], {
-            "contact_name": "papa",
+            "contact_name": "Papa",
             "message": "main ghar aa raha hoon",
         })
 
@@ -87,7 +87,7 @@ class DeviceCommandTests(unittest.TestCase):
         )
         self.assertEqual(result["action"], "send_whatsapp_message")
         self.assertEqual(result["arguments"], {
-            "contact_name": "mummy",
+            "contact_name": "Mummy",
             "message": "ghar aa rahi hoon",
         })
 
