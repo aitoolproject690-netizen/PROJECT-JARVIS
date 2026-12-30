@@ -1,8 +1,12 @@
 package com.jarvis.personalassistant
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.ActivityManager
 import android.icu.text.Transliterator
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -47,6 +51,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var pendingContactAction: PendingContactAction? = null
     private var awaitingContactChoice: Pair<PendingContactAction, List<ContactOption>>? = null
     private var pendingTorchAction: PendingTorchAction? = null
+    private val wakePermissionRequest = 4105
+    private val wakePreferences by lazy { getSharedPreferences("jarvis_wake_word", MODE_PRIVATE) }
+    private var wakeReceiverRegistered = false
+    private var webPageLoaded = false
+    private var pendingWakeWord = false
+    private val wakeWordReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                WakeWordService.ACTION_WAKE_DETECTED -> handleWakeWordDetected()
+                WakeWordService.ACTION_STATUS -> {
+                    val active = intent.getBooleanExtra(WakeWordService.EXTRA_ACTIVE, false)
+                    val message = intent.getStringExtra(WakeWordService.EXTRA_MESSAGE).orEmpty()
+                    notifyWakeWordStatus(active, message)
+                }
+            }
+        }
+    }
 
     private data class PendingContactAction(
         val type: String,
@@ -94,6 +115,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ) {
                 if (request?.isForMainFrame == true) showBackendHelp()
             }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                webPageLoaded = true
+                if (pendingWakeWord) {
+                    pendingWakeWord = false
+                    handleWakeWordDetected()
+                }
+            }
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -119,7 +148,94 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         webView.addJavascriptInterface(JarvisBridge(), "JarvisNative")
         setContentView(webView)
+        registerWakeWordReceiver()
         webView.loadUrl("http://127.0.0.1:8000/")
+        if (intent?.getBooleanExtra(WakeWordService.EXTRA_WAKE_WORD, false) == true) {
+            webView.post { handleWakeWordDetected() }
+        }
+    }
+
+    private fun registerWakeWordReceiver() {
+        if (wakeReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(WakeWordService.ACTION_WAKE_DETECTED)
+            addAction(WakeWordService.ACTION_STATUS)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(wakeWordReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(wakeWordReceiver, filter)
+        }
+        wakeReceiverRegistered = true
+    }
+
+    private fun handleWakeWordDetected() {
+        if (!::webView.isInitialized) return
+        if (!webPageLoaded) {
+            pendingWakeWord = true
+            return
+        }
+        webView.evaluateJavascript(
+            "window.onJarvisWakeWordDetected && window.onJarvisWakeWordDetected();",
+            null
+        )
+        startVoiceRecognition()
+    }
+
+    private fun notifyWakeWordStatus(active: Boolean, message: String) {
+        if (!::webView.isInitialized) return
+        val safe = JSONObject.quote(message)
+        webView.evaluateJavascript(
+            "window.onJarvisWakeWordStatus && window.onJarvisWakeWordStatus($active, $safe);",
+            null
+        )
+    }
+
+    private fun requestWakeWordStart() {
+        val missing = mutableListOf<String>()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (missing.isNotEmpty()) {
+            requestPermissions(missing.toTypedArray(), wakePermissionRequest)
+        } else {
+            launchWakeWordService()
+        }
+    }
+
+    private fun launchWakeWordService() {
+        speechRecognizer?.cancel()
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+        wakePreferences.edit().putBoolean("enabled", true).apply()
+        val serviceIntent = Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_START)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+            notifyWakeWordStatus(true, "Wake word service start ho rahi hai…")
+        } catch (error: Exception) {
+            wakePreferences.edit().putBoolean("enabled", false).apply()
+            notifyWakeWordStatus(false, "Wake word start nahi hua: ${error.message ?: "Android ne rok diya"}")
+        }
+    }
+
+    private fun stopWakeWordService() {
+        wakePreferences.edit().putBoolean("enabled", false).apply()
+        stopService(Intent(this, WakeWordService::class.java))
+        notifyWakeWordStatus(false, "Wake word band hai.")
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isWakeWordServiceRunning(): Boolean {
+        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        return manager.getRunningServices(Int.MAX_VALUE).any {
+            it.service.className == WakeWordService::class.java.name
+        }
     }
 
     private fun openExternal(uri: Uri): Boolean {
@@ -184,18 +300,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     else -> "Voice input fail hua. Dobara koshish karein."
                 }
                 runOnUiThread {
+                    speechRecognizer?.destroy()
+                    speechRecognizer = null
                     Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
                     notifySpeechError(message)
                 }
             }
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!text.isNullOrBlank()) {
-                    runOnUiThread {
+                runOnUiThread {
+                    speechRecognizer?.destroy()
+                    speechRecognizer = null
+                    if (!text.isNullOrBlank()) {
                         if (!handleContactChoice(text)) sendSpeechResult(text)
+                    } else {
+                        val message = "Awaaz samajh nahi aayi. Dobara boliye."
+                        Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+                        notifySpeechError(message)
                     }
-                } else runOnUiThread {
-                    Toast.makeText(this@MainActivity, "Awaaz samajh nahi aayi. Dobara boliye.", Toast.LENGTH_SHORT).show()
                 }
             }
             override fun onPartialResults(partialResults: Bundle?) {}
@@ -230,6 +352,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == wakePermissionRequest) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                launchWakeWordService()
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    notifyWakeWordStatus(true, "Wake word chalu hai. Notification permission doge to standby status dikhega.")
+                }
+            } else {
+                notifyWakeWordStatus(false, "Wake word ke liye microphone permission zaroori hai.")
+            }
+            return
+        }
         if (requestCode == microphoneRequest && waitingForSpeechPermission) {
             waitingForSpeechPermission = false
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) beginListening()
@@ -332,6 +466,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 speechRecognizer = null
             }
         }
+        @JavascriptInterface fun startWakeWord() {
+            runOnUiThread { requestWakeWordStart() }
+        }
+        @JavascriptInterface fun stopWakeWord() {
+            runOnUiThread { stopWakeWordService() }
+        }
+        @JavascriptInterface fun resumeWakeWord() {
+            runOnUiThread {
+                if (wakePreferences.getBoolean("enabled", false)) {
+                    sendBroadcast(Intent(WakeWordService.ACTION_RESUME).setPackage(packageName))
+                }
+            }
+        }
+        @JavascriptInterface fun isWakeWordEnabled(): Boolean =
+            wakePreferences.getBoolean("enabled", false) && isWakeWordServiceRunning()
         @JavascriptInterface fun executeAction(action: String, argsJson: String, callbackName: String) {
             if (!callbackName.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*"))) return
             runOnUiThread { executeDeviceAction(action, argsJson, callbackName) }
@@ -730,7 +879,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else super.onBackPressed()
     }
 
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent?.getBooleanExtra(WakeWordService.EXTRA_WAKE_WORD, false) == true) {
+            if (::webView.isInitialized) webView.post { handleWakeWordDetected() }
+        }
+    }
+
     override fun onDestroy() {
+        if (wakeReceiverRegistered) {
+            runCatching { unregisterReceiver(wakeWordReceiver) }
+            wakeReceiverRegistered = false
+        }
         speechRecognizer?.destroy()
         tts?.stop()
         tts?.shutdown()

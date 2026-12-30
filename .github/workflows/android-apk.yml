@@ -5,6 +5,7 @@ on:
     paths:
       - "android/**"
       - "app/**"
+      - "scripts/prepare-wake-word-model.sh"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 jobs:
@@ -31,6 +32,8 @@ jobs:
         run: |
           yes | "$ANDROID_SDK_MANAGER" --licenses >/dev/null || true
           "$ANDROID_SDK_MANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Prepare offline Hey JARVIS wake-word model
+        run: bash scripts/prepare-wake-word-model.sh
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
         working-directory: android
