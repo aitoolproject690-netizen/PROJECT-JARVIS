@@ -2,6 +2,7 @@ const $=id=>document.getElementById(id);
 let sending=false;
 let pendingPreview=null;
 let voiceMode=false;
+let wakeWordActive=Boolean(window.JarvisNative?.isWakeWordEnabled?.());
 let pendingActionResolve=null;
 
 async function api(path,options={}){
@@ -32,6 +33,7 @@ function setVoiceState(state){
   if(state==="listening")$("voiceState").textContent="Sun raha hoon…";
   else if(state==="speaking")$("voiceState").textContent="JARVIS bol raha hai…";
   else if(voiceMode)$("voiceState").textContent="Voice conversation on · tap to stop";
+  else if(wakeWordActive)$("voiceState").textContent="Wake word standby · say “Hey JARVIS”";
   else $("voiceState").textContent="Tap to talk";
 }
 function startListening(){
@@ -67,6 +69,21 @@ function say(text){
 window.onJarvisSpeechFinished=()=>{
   setVoiceState("idle");
   if(voiceMode&&!sending)setTimeout(startListening,350);
+  else if(wakeWordActive&&!sending)setTimeout(()=>window.JarvisNative?.resumeWakeWord?.(),650);
+};
+window.onJarvisWakeWordDetected=()=>{
+  voiceMode=false;
+  setVoiceState("listening");
+  addMessage("assistant","Haan bhai, bolo.");
+};
+window.onJarvisWakeWordStatus=(active,message)=>{
+  wakeWordActive=Boolean(active);
+  const button=$("wakeWordToggle");
+  if(button)button.textContent=wakeWordActive?"Turn off Hey JARVIS":"Enable Hey JARVIS";
+  const status=$("wakeWordStatus");
+  if(status)status.textContent=String(message|| (wakeWordActive?"Wake word standby on.":"Wake word off."));
+  if(!wakeWordActive&&!voiceMode)setVoiceState("idle");
+  else if(wakeWordActive&&!voiceMode)setVoiceState("idle");
 };
 window.onJarvisSpeechError=message=>{
   const detail=String(message||"Awaaz samajh nahi aayi. Dobara bolna.");
@@ -78,6 +95,7 @@ window.onJarvisSpeechError=message=>{
   }
   setVoiceState("idle");
   if(voiceMode&&!sending)setTimeout(startListening,700);
+  else if(wakeWordActive&&!sending)setTimeout(()=>window.JarvisNative?.resumeWakeWord?.(),650);
 };
 async function health(){
   try{
@@ -218,12 +236,35 @@ async function loadMemory(){
 }
 $("mic").onclick=()=>{
   voiceMode=!voiceMode;
-  if(voiceMode){setVoiceState("listening");startListening();}
-  else{
+  if(voiceMode){
+    if(wakeWordActive){window.JarvisNative?.stopWakeWord?.();wakeWordActive=false;updateWakeWordButton("Wake word paused while manual voice mode is on.");}
+    setVoiceState("listening");startListening();
+  }else{
     if(window.JarvisNative?.stopListening)window.JarvisNative.stopListening();
     setVoiceState("idle");
   }
 };
+function updateWakeWordButton(message){
+  const button=$("wakeWordToggle");
+  if(button)button.textContent=wakeWordActive?"Turn off Hey JARVIS":"Enable Hey JARVIS";
+  const status=$("wakeWordStatus");
+  if(status)status.textContent=message||(wakeWordActive?"Standby on — phone listens locally for “Hey JARVIS”.":"Standby off.");
+}
+$("wakeWordToggle").onclick=()=>{
+  if(!window.JarvisNative?.startWakeWord){say("Wake word feature sirf JARVIS Android app mein available hai.");return;}
+  if(wakeWordActive){
+    window.JarvisNative.stopWakeWord();
+    wakeWordActive=false;
+    updateWakeWordButton("Wake word off.");
+  }else{
+    voiceMode=false;
+    window.JarvisNative.stopListening?.();
+    wakeWordActive=true;
+    updateWakeWordButton("Starting local wake word engine…");
+    window.JarvisNative.startWakeWord();
+  }
+};
+updateWakeWordButton(wakeWordActive?"Wake word standby on.":"Wake word off.");
 $("send").onclick=sendCommand;
 $("command").addEventListener("keydown",event=>{
   if(event.key==="Enter"){event.preventDefault();sendCommand();}
