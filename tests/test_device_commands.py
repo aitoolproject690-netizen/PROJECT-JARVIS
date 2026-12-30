@@ -55,6 +55,55 @@ class DeviceCommandTests(unittest.TestCase):
         self.assertEqual(wifi["arguments"], {"panel": "wifi"})
         self.assertEqual(bluetooth["arguments"], {"panel": "bluetooth"})
 
+    def test_call_contact_in_hinglish_without_gemini(self):
+        result = detect_device_command("Papa ko call karo")
+        self.assertEqual(result["intent"], "device_action")
+        self.assertEqual(result["action"], "place_call")
+        self.assertEqual(result["arguments"], {"contact_name_or_number": "Papa"})
+
+    def test_call_phone_number_with_wake_word(self):
+        result = detect_device_command("Jarvis, call 9876543210")
+        self.assertEqual(result["action"], "place_call")
+        self.assertEqual(result["arguments"], {"contact_name_or_number": "9876543210"})
+
+    def test_phone_open_is_not_misread_as_a_call(self):
+        result = detect_device_command("phone kholo")
+        self.assertEqual(result["action"], "open_app")
+        self.assertEqual(result["arguments"], {"app": "phone"})
+
+    def test_whatsapp_message_is_prepared_for_contact(self):
+        result = detect_device_command(
+            "WhatsApp par Papa ko message bhejo ki main ghar aa raha hoon"
+        )
+        self.assertEqual(result["action"], "send_whatsapp_message")
+        self.assertEqual(result["arguments"], {
+            "contact_name": "Papa",
+            "message": "main ghar aa raha hoon",
+        })
+
+    def test_whatsapp_contact_first_wording(self):
+        result = detect_device_command(
+            "Mummy ko WhatsApp par message bhejo: ghar aa rahi hoon"
+        )
+        self.assertEqual(result["action"], "send_whatsapp_message")
+        self.assertEqual(result["arguments"], {
+            "contact_name": "Mummy",
+            "message": "ghar aa rahi hoon",
+        })
+
+    def test_instagram_message_requires_exact_username(self):
+        result = detect_device_command(
+            "Instagram par @rahul_123 ko message bhejo hello bhai"
+        )
+        self.assertEqual(result["action"], "send_instagram_message")
+        self.assertEqual(result["arguments"], {
+            "username": "rahul_123",
+            "message": "hello bhai",
+        })
+
+    def test_ordinary_call_mention_is_not_a_call_command(self):
+        self.assertIsNone(detect_device_command("I called Papa yesterday"))
+
     def test_banking_actions_are_blocked(self):
         for command in (
             "bank app kholo",
