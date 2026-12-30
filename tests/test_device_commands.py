@@ -111,6 +111,11 @@ class DeviceCommandTests(unittest.TestCase):
         self.assertEqual(result["action"], "place_call")
         self.assertEqual(result["arguments"], {"contact_name_or_number": "महेंद्र"})
 
+    def test_call_contact_in_romanized_hinglish(self):
+        result = detect_device_command("mahendra ko call karo")
+        self.assertEqual(result["action"], "place_call")
+        self.assertEqual(result["arguments"], {"contact_name_or_number": "mahendra"})
+
     def test_ordinary_call_mention_is_not_a_call_command(self):
         self.assertIsNone(detect_device_command("I called Papa yesterday"))
 
