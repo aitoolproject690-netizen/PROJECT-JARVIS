@@ -19,7 +19,7 @@ cp "$SOURCE/joiner-epoch-12-avg-2-chunk-16-left-64.onnx" "$DEST/"
 cp "$SOURCE/tokens.txt" "$DEST/"
 cp "$SOURCE/bpe.model" "$DEST/"
 
-python -m pip install --disable-pip-version-check --no-warn-script-location sherpa-onnx
+python -m pip install --disable-pip-version-check --no-warn-script-location sherpa-onnx sentencepiece
 printf 'HEY JARVIS\n' > "$WORK/keywords_raw.txt"
 sherpa-onnx-cli text2token \
   --tokens "$DEST/tokens.txt" \
