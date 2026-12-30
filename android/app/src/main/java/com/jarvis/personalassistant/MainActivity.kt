@@ -290,18 +290,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onError(error: Int) {
-                val message = when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                        "Awaaz saaf samajh nahi aayi. Dobara boliye."
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-                        "Microphone permission allow karein."
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                        "Voice service ke liye internet connection check karein."
-                    else -> "Voice input fail hua. Dobara koshish karein."
-                }
                 runOnUiThread {
                     speechRecognizer?.destroy()
                     speechRecognizer = null
+                    if (error == SpeechRecognizer.ERROR_NO_MATCH ||
+                        error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                        resumeWakeWordAfterEmptyInput()
+                        return@runOnUiThread
+                    }
+                    val message = when (error) {
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                            "Microphone permission allow karein."
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                            "Voice service ke liye internet connection check karein."
+                        else -> "Voice input fail hua. Dobara koshish karein."
+                    }
                     Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
                     notifySpeechError(message)
                 }
@@ -314,9 +317,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (!text.isNullOrBlank()) {
                         if (!handleContactChoice(text)) sendSpeechResult(text)
                     } else {
-                        val message = "Awaaz samajh nahi aayi. Dobara boliye."
-                        Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
-                        notifySpeechError(message)
+                        resumeWakeWordAfterEmptyInput()
                     }
                 }
             }
@@ -337,6 +338,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         speechRecognizer?.startListening(intent)
+    }
+
+    private fun resumeWakeWordAfterEmptyInput() {
+        if (wakePreferences.getBoolean("enabled", false)) {
+            sendBroadcast(Intent(WakeWordService.ACTION_RESUME).setPackage(packageName))
+        }
     }
 
     private fun sendSpeechResult(text: String) {
