@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.IntentFilter
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.ActivityManager
 import android.icu.text.Transliterator
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -227,6 +228,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         wakePreferences.edit().putBoolean("enabled", false).apply()
         stopService(Intent(this, WakeWordService::class.java))
         notifyWakeWordStatus(false, "Wake word band hai.")
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isWakeWordServiceRunning(): Boolean {
+        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        return manager.getRunningServices(Int.MAX_VALUE).any {
+            it.service.className == WakeWordService::class.java.name
+        }
     }
 
     private fun openExternal(uri: Uri): Boolean {
@@ -471,7 +480,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         @JavascriptInterface fun isWakeWordEnabled(): Boolean =
-            wakePreferences.getBoolean("enabled", false)
+            wakePreferences.getBoolean("enabled", false) && isWakeWordServiceRunning()
         @JavascriptInterface fun executeAction(action: String, argsJson: String, callbackName: String) {
             if (!callbackName.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*"))) return
             runOnUiThread { executeDeviceAction(action, argsJson, callbackName) }
