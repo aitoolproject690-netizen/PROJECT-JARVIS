@@ -11,3 +11,6 @@ data/
 .coverage
 htmlcov/
 .DS_Store
+
+# Downloaded model assets are generated during APK builds
+android/app/src/main/assets/
