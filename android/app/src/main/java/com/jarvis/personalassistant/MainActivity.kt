@@ -53,6 +53,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val wakePermissionRequest = 4105
     private val wakePreferences by lazy { getSharedPreferences("jarvis_wake_word", MODE_PRIVATE) }
     private var wakeReceiverRegistered = false
+    private var webPageLoaded = false
+    private var pendingWakeWord = false
     private val wakeWordReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -112,6 +114,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ) {
                 if (request?.isForMainFrame == true) showBackendHelp()
             }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                webPageLoaded = true
+                if (pendingWakeWord) {
+                    pendingWakeWord = false
+                    handleWakeWordDetected()
+                }
+            }
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -161,6 +171,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun handleWakeWordDetected() {
         if (!::webView.isInitialized) return
+        if (!webPageLoaded) {
+            pendingWakeWord = true
+            return
+        }
         webView.evaluateJavascript(
             "window.onJarvisWakeWordDetected && window.onJarvisWakeWordDetected();",
             null
@@ -277,18 +291,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     else -> "Voice input fail hua. Dobara koshish karein."
                 }
                 runOnUiThread {
+                    speechRecognizer?.destroy()
+                    speechRecognizer = null
                     Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
                     notifySpeechError(message)
                 }
             }
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!text.isNullOrBlank()) {
-                    runOnUiThread {
+                runOnUiThread {
+                    speechRecognizer?.destroy()
+                    speechRecognizer = null
+                    if (!text.isNullOrBlank()) {
                         if (!handleContactChoice(text)) sendSpeechResult(text)
+                    } else {
+                        val message = "Awaaz samajh nahi aayi. Dobara boliye."
+                        Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+                        notifySpeechError(message)
                     }
-                } else runOnUiThread {
-                    Toast.makeText(this@MainActivity, "Awaaz samajh nahi aayi. Dobara boliye.", Toast.LENGTH_SHORT).show()
                 }
             }
             override fun onPartialResults(partialResults: Bundle?) {}
