@@ -71,7 +71,7 @@ def detect_device_command(message: str):
             )
 
     call_suffix = re.fullmatch(
-        r"(.+?)\s+(?:ko|को)\\s+(?:call|phone|कॉल|फोन)\\s+"
+        r"(.+?)\s+(?:ko|को)\s+(?:call|phone|कॉल|फोन)\s+"
         r"(?:karo|kar do|lagao|laga do|milao|mila do|karna hai|"
         r"करो|कर दो|लगाओ|लगा दो|मिलाओ|मिला दो)",
         command_text,
